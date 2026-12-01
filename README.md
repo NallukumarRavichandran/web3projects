@@ -1,6 +1,6 @@
 # Web3 Proxy Wallet Hiding (Testnet POC)
 
-> See [docs/HIGH_LEVEL_DESIGN.md](docs/HIGH_LEVEL_DESIGN.md) and [ARCHITECTURE.md](ARCHITECTURE.md) for the full high-level design, Mermaid flowcharts, and multi-chain (EVM / Tron / Solana) blueprint.
+> See [docs/PROXY_WALLET_ARCHITECTURE.md](docs/PROXY_WALLET_ARCHITECTURE.md) and [ARCHITECTURE.md](ARCHITECTURE.md) for the system overview, Mermaid flowcharts, and multi-chain (EVM / Tron / Solana) blueprint.
 
 A complete **Ethereum Testnet** implementation demonstrating how to hide a main wallet's address and balance for both **Receive** and **Send** flows, using:
 

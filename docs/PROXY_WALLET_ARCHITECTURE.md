@@ -1,4 +1,4 @@
-# High-Level Design: Blockchain Wallet Address & Balance Hiding
+# Proxy Wallet Privacy Architecture (Send & Receive Hiding)
 
 ## 1. Executive Summary
 
