@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web3 Proxy Privacy — Testnet Address Hiding</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121933;
+      --border: #253059;
+      --text: #e8ecf8;
+      --muted: #93a1c8;
+      --accent: #6366f1;
+      --accent-2: #22d3ee;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #17224b, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 18px 60px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .controls { display: flex; gap: 10px; align-items: center; }
+    select, input, button {
+      font: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      background: #0d1328;
+      color: var(--text);
+    }
+    input { width: 100%; }
+    button {
+      background: linear-gradient(135deg, var(--accent), #4f46e5);
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.92; }
+    button:active { transform: scale(0.98); }
+    button.secondary {
+      background: #1b254b;
+      border: 1px solid var(--border);
+    }
+    button.success {
+      background: linear-gradient(135deg, #059669, var(--green));
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 520px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: rgba(18, 25, 51, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 1.12rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.14);
+      color: var(--accent-2);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      font-weight: 600;
+    }
+    .badge.green {
+      background: rgba(16, 185, 129, 0.14);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .badge.amber {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+    .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84rem;
+      word-break: break-all;
+    }
+    .big-val { font-size: 1.25rem; font-weight: 700; margin: 4px 0; }
+    .row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+    .field { margin-top: 12px; }
+    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+    .box {
+      margin-top: 14px;
+      background: #0b1022;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .log-item {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(37, 48, 89, 0.6);
+      font-size: 0.87rem;
+    }
+    .log-item:last-child { border-bottom: none; }
+    .error-banner {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .faucets {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Web3 Proxy Wallet Hiding — Testnet Lab</h1>
+        <div class="subtitle">
+          CREATE2 ERC-1167 Minimal Proxies (Receive &amp; Send Hiding) + ERC-5564 Stealth Addresses
+        </div>
+        <div class="faucets">
+          Sepolia ETH Faucets:
+          <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank">Google Cloud Web3</a> ·
+          <a href="https://www.alchemy.com/faucets/ethereum-sepolia" target="_blank">Alchemy</a> ·
+          <a href="https://sepolia-faucet.pk910.de/" target="_blank">PoW Faucet</a>
+        </div>
+      </div>
+      <div class="controls">
+        <select id="networkSelect">
+          <option value="localhost">Localhost (Hardhat)</option>
+          <option value="sepolia">Ethereum Sepolia</option>
+        </select>
+        <button class="secondary" onclick="refreshStatus()">Refresh</button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner"></div>
+
+    <!-- Sepolia Wallet Configuration & 1-Click Setup Wizard -->
+    <div id="sepoliaWizard" class="card" style="margin-bottom: 18px; display: none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <h2>Sepolia Wallet Configuration &amp; Deployment <span id="sepBadge" class="badge amber">Setup Needed</span></h2>
+        <div class="row" style="margin-top:0;">
+          <button class="secondary" onclick="initSepoliaWallets()">Auto-Generate / Load Wallets</button>
+          <button class="secondary" onclick="toggleCustomSepolia()">Custom Keys / RPC</button>
+          <button class="success" id="btnDeploySepolia" onclick="deploySepoliaFromUi()">1-Click Deploy to Sepolia</button>
+          <button class="secondary" onclick="fundSepoliaRoles()">Auto-Fund Roles from Relayer</button>
+        </div>
+      </div>
+
+      <div id="sepWalletInfo" class="box" style="margin-top:12px;">
+        <div class="mono" style="font-size:0.82rem;">
+          Relayer (send faucet ETH here): <strong id="sepRelayerAddr" style="color:var(--accent-2);">—</strong>
+          <button class="secondary" style="padding:3px 8px; font-size:0.75rem; margin-left:6px;" onclick="copyRelayer()">Copy</button>
+          <span id="sepRelayerBal" style="margin-left:8px; color:var(--green);"></span>
+        </div>
+        <div class="mono" style="font-size:0.8rem; color:var(--muted); margin-top:6px;">
+          RPC: <span id="sepRpcDisplay">—</span> · Contracts Deployed: <strong id="sepDeployedText">No</strong>
+        </div>
+        <div id="sepContractsLinks" class="mono" style="font-size:0.78rem; margin-top:6px; color:var(--muted);"></div>
+      </div>
+
+      <div id="customSepoliaBox" class="box" style="display:none; margin-top:12px;">
+        <div class="label">Optional: Override with Your Own MetaMask / Alchemy Sepolia Config</div>
+        <div class="grid-2" style="margin-top:10px; margin-bottom:10px;">
+          <div class="field" style="margin-top:0;">
+            <label>Sepolia RPC URL</label>
+            <input id="custRpc" placeholder="https://ethereum-sepolia-rpc.publicnode.com" />
+          </div>
+          <div class="field" style="margin-top:0;">
+            <label>Main Vault Address (Cold Target)</label>
+            <input id="custVault" placeholder="0x... (leave blank to keep/generate)" />
+          </div>
+          <div class="field" style="margin-top:0;">
+            <label>Relayer Private Key (0x...)</label>
+            <input id="custRelayerKey" type="password" placeholder="0x... (leave blank to keep/generate)" />
+          </div>
+          <div class="field" style="margin-top:0;">
+            <label>Hot Payout Private Key (0x...)</label>
+            <input id="custHotKey" type="password" placeholder="0x... (leave blank to keep/generate)" />
+          </div>
+        </div>
+        <button onclick="saveCustomSepolia()">Save Custom Config to .env</button>
+      </div>
+    </div>
+
+    <!-- Wallet Roles & Live Balances -->
+    <div class="grid-4">
+      <div class="card">
+        <div class="label">Main Vault (Cold / Hidden)</div>
+        <div class="big-val" id="vaultEth">— ETH</div>
+        <div class="mono" id="vaultUsdc" style="color: var(--green);">— tUSDC</div>
+        <div class="mono" id="vaultAddr" style="color: var(--muted); margin-top: 6px;">—</div>
+      </div>
+      <div class="card">
+        <div class="label">Hot Payout Wallet (Outbound)</div>
+        <div class="big-val" id="hotEth">— ETH</div>
+        <div class="mono" id="hotUsdc" style="color: var(--green);">— tUSDC</div>
+        <div class="mono" id="hotAddr" style="color: var(--muted); margin-top: 6px;">—</div>
+      </div>
+      <div class="card">
+        <div class="label">Relayer (Pays Sweep Gas)</div>
+        <div class="big-val" id="relayerEth">— ETH</div>
+        <div class="mono" id="relayerAddr" style="color: var(--muted); margin-top: 6px;">—</div>
+      </div>
+      <div class="card">
+        <div class="label">Demo Sender / Testnet Faucet</div>
+        <div class="big-val" id="senderEth">— ETH</div>
+        <div class="mono" id="senderUsdc" style="color: var(--green);">— tUSDC</div>
+        <div class="mono" id="senderAddr" style="color: var(--muted); margin-top: 6px;">—</div>
+      </div>
+    </div>
+
+    <!-- Receive & Send Flows -->
+    <div class="grid-2">
+      <!-- RECEIVE FLOW -->
+      <div class="card">
+        <h2>1. Receive Flow <span class="badge">Hide Main Vault from Sender</span></h2>
+        <div class="subtitle">
+          Compute a 0-gas CREATE2 proxy address per order. Sender sends funds there without seeing Main Vault; Relayer deploys + sweeps atomically.
+        </div>
+
+        <div class="field">
+          <label>Order / Invoice Reference (Salt Input)</label>
+          <input id="recvRef" value="invoice-1001" />
+        </div>
+        <div class="row">
+          <button onclick="computeReceive()">Generate / Inspect Fresh Address</button>
+        </div>
+
+        <div id="recvBox" class="box" style="display:none;">
+          <div class="label">Fresh Deposit Proxy Address <span id="recvDeployedBadge" class="badge amber">Counterfactual (0 bytes)</span></div>
+          <div class="mono" id="recvAddress" style="margin: 6px 0; color: var(--accent-2);"></div>
+          <div class="mono" style="font-size:0.8rem; color: var(--muted);">
+            Balance: <strong id="recvEthBal">0</strong> ETH | <strong id="recvUsdcBal">0</strong> tUSDC
+          </div>
+
+          <div class="field" style="display:flex; gap:10px;">
+            <div style="flex:1;">
+              <label>Asset</label>
+              <select id="recvAsset" style="width:100%;">
+                <option value="ETH">Native ETH</option>
+                <option value="USDC">Test USDC (tUSDC)</option>
+              </select>
+            </div>
+            <div style="flex:1;">
+              <label>Test Amount</label>
+              <input id="recvAmount" value="0.001" />
+            </div>
+          </div>
+          <div class="row">
+            <button class="secondary" onclick="fundReceive()">Step A: Send to Fresh Proxy</button>
+            <button class="success" onclick="sweepReceive()">Step B: Deploy &amp; Sweep to Vault</button>
+            <button class="secondary" onclick="watchReceive()">Auto-Watch &amp; Sweep</button>
+          </div>
+          <div id="sweeperStatus" class="mono" style="margin-top:10px; font-size:0.78rem; color:var(--muted);"></div>
+        </div>
+      </div>
+
+      <!-- SEND FLOW -->
+      <div class="card">
+        <h2>2. Send Flow <span class="badge green">Hide Main Vault from Receiver</span></h2>
+        <div class="subtitle">
+          Hot Payout Wallet dispatches ETH/tUSDC through a fresh one-time CREATE2 proxy. Recipient never sees Main Vault or its balance.
+        </div>
+
+        <div class="field">
+          <label>Payout Reference (Salt Input)</label>
+          <input id="sendRef" value="payout-2001" />
+        </div>
+        <div class="field">
+          <label>Recipient Address</label>
+          <input id="sendRecipient" placeholder="0x..." />
+        </div>
+        <div class="field" style="display:flex; gap:10px;">
+          <div style="flex:1;">
+            <label>Asset</label>
+            <select id="sendAsset" style="width:100%;">
+              <option value="ETH">Native ETH</option>
+              <option value="USDC">Test USDC (tUSDC)</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <label>Amount</label>
+            <input id="sendAmount" value="0.001" />
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="secondary" onclick="computeSend()">Preview Outbound Proxy</button>
+          <button onclick="executeSend()">Send via Fresh Outbound Proxy</button>
+        </div>
+
+        <div id="sendBox" class="box" style="display:none;">
+          <div class="label">Fresh Outbound Sender Proxy</div>
+          <div class="mono" id="sendProxyAddr" style="margin-top: 6px; color: var(--green);"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ERC-5564 Stealth Address Lab + Activity Log -->
+    <div class="grid-2">
+      <div class="card">
+        <h2>3. ERC-5564 Stealth Address Lab <span class="badge">Unlinkable On-Chain</span></h2>
+        <div class="subtitle">
+          Generates a Stealth Meta-Address (Spending + Viewing keys), derives a one-time stealth address via ECDH, and verifies private key recovery.
+        </div>
+        <div class="row">
+          <button onclick="runStealthDemo()">Generate &amp; Verify Stealth Address</button>
+        </div>
+        <div id="stealthBox" class="box" style="display:none;">
+          <div class="label">Stealth Meta-Address</div>
+          <div class="mono" id="stMeta" style="margin-bottom:8px; color:var(--muted);"></div>
+          <div class="label">One-Time Stealth Address (View Tag: <span id="stTag"></span>)</div>
+          <div class="mono" id="stAddr" style="margin-bottom:8px; color:var(--accent-2);"></div>
+          <div class="label">Recovered Stealth Private Key (Matches? <span id="stMatch"></span>)</div>
+          <div class="mono" id="stPriv" style="color:var(--green);"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Live Transaction &amp; Proof Log</h2>
+        <div id="txLog" class="box" style="max-height: 290px; overflow-y: auto; padding: 4px 10px;">
+          <div class="log-item" style="color: var(--muted);">Ready. Generate a fresh address or run a testnet send/receive flow.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentExplorer = null;
+
+    function getNet() {
+      return document.getElementById("networkSelect").value;
+    }
+
+    function showError(msg) {
+      const el = document.getElementById("errorBanner");
+      if (!msg) { el.style.display = "none"; return; }
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function addLog(title, detail, txUrl) {
+      const log = document.getElementById("txLog");
+      const item = document.createElement("div");
+      item.className = "log-item";
+      const link = txUrl ? ` — <a href="${txUrl}" target="_blank">View on Sepolia Etherscan ↗</a>` : "";
+      item.innerHTML = `<strong>${title}</strong><br><span class="mono" style="color:var(--muted)">${detail}</span>${link}`;
+      log.prepend(item);
+    }
+
+    async function api(path, body, silentError = false) {
+      if (!silentError) showError(null);
+      const res = await fetch(path, body ? {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      } : undefined);
+      const data = await res.json();
+      if (!data.ok) {
+        if (!silentError) showError(data.error || "Request failed");
+        throw new Error(data.error);
+      }
+      return data;
+    }
+
+    function toggleCustomSepolia() {
+      const box = document.getElementById("customSepoliaBox");
+      box.style.display = box.style.display === "none" ? "block" : "none";
+    }
+
+    async function copyRelayer() {
+      const addr = document.getElementById("sepRelayerAddr").textContent;
+      if (addr && addr.startsWith("0x")) {
+        await navigator.clipboard.writeText(addr);
+        addLog("Copied Relayer Address", addr);
+      }
+    }
+
+    async function refreshSepoliaWizard() {
+      const wizard = document.getElementById("sepoliaWizard");
+      if (getNet() !== "sepolia") {
+        wizard.style.display = "none";
+        return;
+      }
+      wizard.style.display = "block";
+      try {
+        const s = await api("/api/sepolia/setup-status", undefined, true);
+        const badge = document.getElementById("sepBadge");
+        document.getElementById("sepRpcDisplay").textContent = s.rpcUrl || "—";
+        document.getElementById("sepRelayerAddr").textContent = s.addresses?.relayer || "Not generated yet";
+        document.getElementById("sepRelayerBal").textContent = s.balances ? `(${Number(s.balances.relayerEth).toFixed(4)} ETH)` : "";
+        document.getElementById("sepDeployedText").textContent = s.deployed ? "YES" : "NO";
+
+        if (s.deployed && s.deployment) {
+          badge.textContent = "Ready on Sepolia";
+          badge.className = "badge green";
+          const ex = s.explorerUrl || "https://sepolia.etherscan.io";
+          document.getElementById("sepContractsLinks").innerHTML =
+            `DepositFactory: <a href="${ex}/address/${s.deployment.depositFactory}" target="_blank">${s.deployment.depositFactory}</a> · ` +
+            `PayoutFactory: <a href="${ex}/address/${s.deployment.payoutFactory}" target="_blank">${s.deployment.payoutFactory}</a>`;
+        } else if (s.configured && s.balances && Number(s.balances.relayerEth) > 0) {
+          badge.textContent = "Funded — Click Deploy";
+          badge.className = "badge";
+          document.getElementById("sepContractsLinks").textContent = "Relayer funded! Click '1-Click Deploy to Sepolia' above.";
+        } else if (s.configured) {
+          badge.textContent = "Needs Faucet ETH";
+          badge.className = "badge amber";
+          document.getElementById("sepContractsLinks").textContent = "Claim free Sepolia ETH into the Relayer address above, then click '1-Click Deploy to Sepolia'.";
+        } else {
+          badge.textContent = "Click Auto-Generate Wallets";
+          badge.className = "badge amber";
+        }
+
+        if (s.configured && !s.deployed && s.addresses) {
+          document.getElementById("vaultAddr").textContent = s.addresses.mainVault || "—";
+          document.getElementById("hotAddr").textContent = s.addresses.hotPayout || "—";
+          document.getElementById("relayerAddr").textContent = s.addresses.relayer || "—";
+          document.getElementById("senderAddr").textContent = s.addresses.demoSender || "—";
+          if (s.balances) {
+            document.getElementById("vaultEth").textContent = `${Number(s.balances.mainVaultEth).toFixed(4)} ETH`;
+            document.getElementById("hotEth").textContent = `${Number(s.balances.hotPayoutEth).toFixed(4)} ETH`;
+            document.getElementById("relayerEth").textContent = `${Number(s.balances.relayerEth).toFixed(4)} ETH`;
+            document.getElementById("senderEth").textContent = `${Number(s.balances.demoSenderEth).toFixed(4)} ETH`;
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function initSepoliaWallets() {
+      const data = await api("/api/sepolia/init-wallets", {});
+      addLog(
+        data.createdNew ? "Generated Sepolia Test Wallets (.env)" : "Loaded Sepolia Wallets (.env)",
+        `Relayer: ${data.addresses.relayer} | MainVault: ${data.addresses.mainVault}`
+      );
+      await refreshSepoliaWizard();
+      await refreshStatus();
+    }
+
+    async function saveCustomSepolia() {
+      const body = {
+        rpcUrl: document.getElementById("custRpc").value,
+        mainVaultAddress: document.getElementById("custVault").value,
+        relayerPrivateKey: document.getElementById("custRelayerKey").value,
+        hotPayoutPrivateKey: document.getElementById("custHotKey").value,
+      };
+      const data = await api("/api/sepolia/init-wallets", body);
+      document.getElementById("customSepoliaBox").style.display = "none";
+      addLog("Saved Custom Sepolia Config to .env", `Relayer: ${data.addresses.relayer}`);
+      await refreshSepoliaWizard();
+      await refreshStatus();
+    }
+
+    async function deploySepoliaFromUi() {
+      const btn = document.getElementById("btnDeploySepolia");
+      btn.disabled = true;
+      btn.textContent = "Deploying to Sepolia...";
+      try {
+        const data = await api("/api/sepolia/deploy", {});
+        addLog(
+          "Deployed All 4 Contracts to Sepolia!",
+          `DepositFactory: ${data.deployment.depositFactory}`,
+          `${data.explorerUrl}/address/${data.deployment.depositFactory}`
+        );
+        await refreshSepoliaWizard();
+        await refreshStatus();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "1-Click Deploy to Sepolia";
+      }
+    }
+
+    async function fundSepoliaRoles() {
+      const data = await api("/api/sepolia/fund-roles", { amountEth: "0.004" });
+      if (!data.txHashes.length) {
+        addLog("Sepolia Roles Already Funded", "Hot Payout and Demo Sender already have >= 0.002 ETH.");
+      } else {
+        addLog("Auto-Funded Hot Payout & Demo Sender", `TXs: ${data.txHashes.join(", ")}`, data.explorerTxs[0]);
+      }
+      await refreshSepoliaWizard();
+      await refreshStatus();
+    }
+
+    async function refreshStatus() {
+      await refreshSepoliaWizard();
+      try {
+        const data = await api(`/api/status?network=${getNet()}`, undefined, getNet() === "sepolia");
+        currentExplorer = data.network.explorerUrl;
+        const w = data.wallets;
+        document.getElementById("vaultEth").textContent = `${Number(w.mainVault.eth).toFixed(4)} ETH`;
+        document.getElementById("vaultUsdc").textContent = `${w.mainVault.usdc} tUSDC`;
+        document.getElementById("vaultAddr").textContent = w.mainVault.address;
+
+        document.getElementById("hotEth").textContent = `${Number(w.hotPayout.eth).toFixed(4)} ETH`;
+        document.getElementById("hotUsdc").textContent = `${w.hotPayout.usdc} tUSDC`;
+        document.getElementById("hotAddr").textContent = w.hotPayout.address;
+
+        document.getElementById("relayerEth").textContent = `${Number(w.relayer.eth).toFixed(4)} ETH`;
+        document.getElementById("relayerAddr").textContent = w.relayer.address;
+
+        document.getElementById("senderEth").textContent = `${Number(w.demoSender.eth).toFixed(4)} ETH`;
+        document.getElementById("senderUsdc").textContent = `${w.demoSender.usdc} tUSDC`;
+        document.getElementById("senderAddr").textContent = w.demoSender.address;
+
+        const recInput = document.getElementById("sendRecipient");
+        if (!recInput.value) recInput.value = w.defaultRecipient;
+      } catch (e) {}
+    }
+
+    async function computeReceive() {
+      const reference = document.getElementById("recvRef").value;
+      const data = await api("/api/receive/compute", { reference, network: getNet() });
+      document.getElementById("recvBox").style.display = "block";
+      document.getElementById("recvAddress").textContent = data.depositAddress;
+      document.getElementById("recvEthBal").textContent = data.ethBalance;
+      document.getElementById("recvUsdcBal").textContent = data.usdcBalance;
+      const badge = document.getElementById("recvDeployedBadge");
+      badge.textContent = data.isDeployed ? "Deployed Proxy" : "Counterfactual (0 bytes)";
+      badge.className = data.isDeployed ? "badge green" : "badge amber";
+      addLog("Generated Fresh Deposit Address", `${reference} → ${data.depositAddress}`);
+    }
+
+    async function fundReceive() {
+      const reference = document.getElementById("recvRef").value;
+      const amount = document.getElementById("recvAmount").value;
+      const asset = document.getElementById("recvAsset").value;
+      const data = await api("/api/receive/fund", { reference, amount, asset, network: getNet() });
+      addLog(`Funded Fresh Proxy (${amount} ${asset})`, `To: ${data.depositAddress} | TX: ${data.txHash}`, data.explorerTx);
+      await computeReceive();
+      await refreshStatus();
+    }
+
+    async function sweepReceive() {
+      const reference = document.getElementById("recvRef").value;
+      const asset = document.getElementById("recvAsset").value;
+      const data = await api("/api/receive/sweep", { reference, asset, network: getNet() });
+      addLog(`Swept ${asset} to Hidden Main Vault`, `Proxy ${data.depositAddress} → Vault ${data.mainVault} (gas: ${data.gasUsed})`, data.explorerTx);
+      await computeReceive();
+      await refreshStatus();
+    }
+
+    async function watchReceive() {
+      const reference = document.getElementById("recvRef").value;
+      const asset = document.getElementById("recvAsset").value;
+      const data = await api("/api/sweeper/watch", { reference, asset, network: getNet() });
+      addLog(`Auto-Sweeper Watching ${asset}`, `${data.entry.proxyAddress} — any incoming funds auto-sweep every 6s`);
+      await refreshSweeper();
+    }
+
+    async function refreshSweeper() {
+      try {
+        const data = await api(`/api/sweeper/list?network=${getNet()}`);
+        const el = document.getElementById("sweeperStatus");
+        if (!data.watched.length) {
+          el.textContent = "Auto-Sweeper idle (click Auto-Watch & Sweep to monitor this address).";
+          return;
+        }
+        el.innerHTML = data.watched.slice(0, 3).map((w) => {
+          const link = w.explorerTx ? ` (<a href="${w.explorerTx}" target="_blank">tx ↗</a>)` : "";
+          return `• ${w.reference} [${w.asset}]: <strong>${w.status.toUpperCase()}</strong>${link}`;
+        }).join("<br>");
+      } catch (e) {}
+    }
+
+    async function computeSend() {
+      const reference = document.getElementById("sendRef").value;
+      const data = await api("/api/send/compute", { reference, network: getNet() });
+      document.getElementById("sendBox").style.display = "block";
+      document.getElementById("sendProxyAddr").textContent = data.outboundProxy;
+      addLog("Computed Fresh Outbound Proxy", `${reference} → ${data.outboundProxy}`);
+    }
+
+    async function executeSend() {
+      const reference = document.getElementById("sendRef").value;
+      const recipient = document.getElementById("sendRecipient").value;
+      const amount = document.getElementById("sendAmount").value;
+      const asset = document.getElementById("sendAsset").value;
+      const data = await api("/api/send/execute", { reference, recipient, amount, asset, network: getNet() });
+      document.getElementById("sendBox").style.display = "block";
+      document.getElementById("sendProxyAddr").textContent = data.outboundProxy;
+      addLog(`Sent ${amount} ${asset} via Fresh Proxy`, `Proxy ${data.outboundProxy} → Recipient ${data.recipient}`, data.explorerTx);
+      await refreshStatus();
+    }
+
+    async function runStealthDemo() {
+      const data = await api("/api/stealth/demo", {});
+      document.getElementById("stealthBox").style.display = "block";
+      document.getElementById("stMeta").textContent = data.metaAddress;
+      document.getElementById("stTag").textContent = data.viewTag;
+      document.getElementById("stAddr").textContent = data.stealthAddress;
+      document.getElementById("stMatch").textContent = data.verifiedMatch ? "YES" : "NO";
+      document.getElementById("stPriv").textContent = data.recoveredPrivateKey;
+      addLog("ERC-5564 Stealth Address Derived & Recovered", `${data.stealthAddress} (viewTag ${data.viewTag})`);
+    }
+
+    document.getElementById("networkSelect").addEventListener("change", () => {
+      showError(null);
+      refreshStatus();
+      refreshSweeper();
+    });
+    (async () => {
+      try {
+        const sep = await api("/api/sepolia/setup-status", undefined, true);
+        if (sep.configured || sep.deployed) {
+          document.getElementById("networkSelect").value = "sepolia";
+        }
+      } catch (e) {}
+      refreshStatus();
+      refreshSweeper();
+    })();
+    setInterval(() => {
+      refreshSweeper();
+      refreshStatus();
+    }, 8000);
+  </script>
+</body>
+</html>
