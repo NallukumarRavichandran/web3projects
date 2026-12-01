@@ -594,8 +594,83 @@ app.post("/api/sepolia/fund-roles", async (req, res) => {
   }
 });
 
+app.post("/api/stealth/send-and-recover", async (req, res) => {
+  try {
+    const { amountEth, network } = (req.body || {}) as {
+      amountEth?: string;
+      network?: string;
+    };
+    const ctx = getRuntime(network);
+    const valueWei = ethers.parseEther(
+      amountEth?.trim() || (ctx.net.name === "sepolia" ? "0.0005" : "0.05")
+    );
+
+    const meta = generateStealthMetaKeys();
+    const payment = deriveStealthAddress(
+      meta.spendingPublicKey,
+      meta.viewingPublicKey
+    );
+    const recovered = recoverStealthPrivateKey(
+      meta.spendingPrivateKey,
+      meta.viewingPrivateKey,
+      payment.ephemeralPublicKey
+    );
+
+    const fundTx = await ctx.sender.sendTransaction({
+      to: payment.stealthAddress,
+      value: valueWei,
+    });
+    await fundTx.wait();
+
+    const stealthSigner = new ethers.Wallet(
+      recovered.stealthPrivateKey,
+      ctx.provider
+    );
+    const feeData = await ctx.provider.getFeeData();
+    const gasPrice =
+      feeData.maxFeePerGas || feeData.gasPrice || ethers.parseUnits("2", "gwei");
+    const gasCost = 21000n * gasPrice;
+    const balance = await ctx.provider.getBalance(payment.stealthAddress);
+
+    if (balance <= gasCost) {
+      throw new Error(
+        `Stealth balance (${ethers.formatEther(balance)} ETH) is too small to cover sweep gas (${ethers.formatEther(gasCost)} ETH).`
+      );
+    }
+
+    const sweepAmount = balance - gasCost;
+    const sweepTx = await stealthSigner.sendTransaction({
+      to: ctx.deployment.mainVault,
+      value: sweepAmount,
+      gasLimit: 21000n,
+      maxFeePerGas: feeData.maxFeePerGas || undefined,
+      maxPriorityFeePerGas: feeData.maxPriorityFeePerGas || undefined,
+    });
+    await sweepTx.wait();
+
+    res.json({
+      ok: true,
+      metaAddress: meta.metaAddress,
+      stealthAddress: payment.stealthAddress,
+      viewTag: payment.viewTag,
+      fundTxHash: fundTx.hash,
+      sweepTxHash: sweepTx.hash,
+      sweptEth: ethers.formatEther(sweepAmount),
+      explorerFundTx: ctx.net.explorerUrl
+        ? `${ctx.net.explorerUrl}/tx/${fundTx.hash}`
+        : null,
+      explorerSweepTx: ctx.net.explorerUrl
+        ? `${ctx.net.explorerUrl}/tx/${sweepTx.hash}`
+        : null,
+    });
+  } catch (err: any) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+const host = process.env.HOST || "127.0.0.1";
 const port = Number(process.env.PORT || 3000);
-app.listen(port, () => {
-  console.log(`\nWeb3 Proxy Privacy Dashboard running at http://localhost:${port}`);
+app.listen(port, host, () => {
+  console.log(`\nWeb3 Proxy Privacy Dashboard running at http://${host}:${port}`);
   console.log(`Active NETWORK=${process.env.NETWORK || "localhost"}\n`);
 });

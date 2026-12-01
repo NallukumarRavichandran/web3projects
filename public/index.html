@@ -354,6 +354,7 @@
         </div>
         <div class="row">
           <button onclick="runStealthDemo()">Generate &amp; Verify Stealth Address</button>
+          <button class="success" id="btnStealthLive" onclick="runStealthOnChain()">Send &amp; Recover On-Chain</button>
         </div>
         <div id="stealthBox" class="box" style="display:none;">
           <div class="label">Stealth Meta-Address</div>
@@ -639,6 +640,27 @@
       document.getElementById("stMatch").textContent = data.verifiedMatch ? "YES" : "NO";
       document.getElementById("stPriv").textContent = data.recoveredPrivateKey;
       addLog("ERC-5564 Stealth Address Derived & Recovered", `${data.stealthAddress} (viewTag ${data.viewTag})`);
+    }
+
+    async function runStealthOnChain() {
+      const btn = document.getElementById("btnStealthLive");
+      btn.disabled = true;
+      btn.textContent = "Running Stealth TXs...";
+      try {
+        const data = await api("/api/stealth/send-and-recover", { network: getNet() });
+        document.getElementById("stealthBox").style.display = "block";
+        document.getElementById("stMeta").textContent = data.metaAddress;
+        document.getElementById("stTag").textContent = data.viewTag;
+        document.getElementById("stAddr").textContent = data.stealthAddress;
+        document.getElementById("stMatch").textContent = "YES (Recovered & Swept On-Chain)";
+        document.getElementById("stPriv").textContent = `Swept ${data.sweptEth} ETH -> Main Vault`;
+        addLog("Stealth Fund TX (Sender -> One-Time Stealth)", `${data.stealthAddress} | ${data.fundTxHash}`, data.explorerFundTx);
+        addLog("Stealth Sweep TX (Recovered Key -> Main Vault)", `Swept ${data.sweptEth} ETH | ${data.sweepTxHash}`, data.explorerSweepTx);
+        await refreshStatus();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Send & Recover On-Chain";
+      }
     }
 
     document.getElementById("networkSelect").addEventListener("change", () => {

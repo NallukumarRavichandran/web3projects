@@ -70,12 +70,18 @@ export function loadArtifact(contractPath: string, contractName: string) {
   };
 }
 
-export function saltFromReference(reference: string): string {
+export function saltFromReference(
+  reference: string,
+  secretOverride?: string
+): string {
   const trimmed = reference.trim();
   if (/^0x[0-9a-fA-F]{64}$/.test(trimmed)) {
     return trimmed;
   }
-  return ethers.keccak256(ethers.toUtf8Bytes(trimmed));
+  const secret =
+    secretOverride !== undefined ? secretOverride : process.env.SALT_SECRET || "";
+  const preimage = secret ? `${secret}:${trimmed}` : trimmed;
+  return ethers.keccak256(ethers.toUtf8Bytes(preimage));
 }
 
 /**

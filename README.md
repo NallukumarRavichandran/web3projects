@@ -46,45 +46,35 @@ npm run ui
 
 ## Deploying & Running on Ethereum Sepolia Testnet (with Faucet ETH)
 
-### Step 1: Prepare Testnet Wallets
-Create **3 fresh test accounts** in MetaMask (never reuse mainnet keys):
-1. **Relayer / Deployer Wallet** — pays gas to deploy contracts and sweep deposits.
-2. **Main Vault Address** — receives swept ETH/tokens (keep its private key offline/separate; never send outbound from it).
-3. **Hot Payout Wallet** — holds a small amount of Sepolia ETH for outbound payments.
+### Option A: Automated via Web UI (Recommended — Zero CLI Setup)
+```bash
+npm run ui
+# Open http://127.0.0.1:3000
+```
+1. Select **Ethereum Sepolia** in the top-right dropdown and click **Auto-Generate / Load Wallets** (or expand **Custom Keys / RPC** to use your own MetaMask/Alchemy values).
+2. Copy the **Relayer** address and claim free Sepolia ETH from any faucet below.
+3. Click **1-Click Deploy to Sepolia**, then **Auto-Fund Roles from Relayer**.
+4. Test **Receive Flow** (+ **Auto-Watch & Sweep**), **Send Flow**, and **ERC-5564 Stealth Address** (**Send & Recover On-Chain**).
 
-### Step 2: Claim Free Sepolia ETH from Faucets
-Send Sepolia ETH (0.05–0.2 ETH is plenty) to your **Relayer** and **Hot Payout** wallets using any active faucet:
+### Option B: Automated via CLI (`npm run auto:sepolia`)
+```bash
+npm run auto:sepolia
+```
+`auto:sepolia` creates `.env` with fresh test wallets + `SALT_SECRET`, polls Sepolia until you fund the printed Relayer address from a faucet, then automatically deploys all 4 contracts, runs the Receive + Send + Stealth CLI demo, and starts the Web UI + Auto-Sweeper.
+
+### Sepolia ETH Faucets
+Send Sepolia ETH (0.03–0.1 ETH is plenty) to your **Relayer** address using any active faucet:
 - **Google Cloud Web3 Sepolia Faucet:** https://cloud.google.com/application/web3/faucet/ethereum/sepolia
 - **Alchemy Sepolia Faucet:** https://www.alchemy.com/faucets/ethereum-sepolia
 - **QuickNode Sepolia Faucet:** https://faucet.quicknode.com/ethereum/sepolia
 - **Sepolia PoW Faucet (no account required):** https://sepolia-faucet.pk910.de/
 
-*(Bonus demo: Once `DepositFactory` is deployed, you can also paste a freshly generated deposit proxy address directly into a Sepolia faucet and sweep the faucet ETH straight into your Main Vault!)*
+*(Bonus demo: Once `DepositFactory` is deployed, paste a freshly generated deposit proxy address directly into a Sepolia faucet with **Auto-Watch & Sweep** enabled and watch the background sweeper move it straight into your Main Vault!)*
 
-### Step 3: Configure `.env`
+### Optional: Verify Contracts on Sepolia Etherscan
+Set `ETHERSCAN_API_KEY` in `.env`, then run:
 ```bash
-cp .env.example .env
-```
-Fill in:
-```env
-NETWORK=sepolia
-SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
-RELAYER_PRIVATE_KEY=0x...
-MAIN_VAULT_ADDRESS=0x...
-HOT_PAYOUT_PRIVATE_KEY=0x...
-DEMO_SENDER_PRIVATE_KEY=0x...
-```
-
-### Step 4: Deploy & Run Live on Sepolia
-```bash
-# Deploy DepositForwarder, DepositFactory, PayoutFactory, and MockERC20 (tUSDC)
-npm run deploy:sepolia
-
-# Run the live Sepolia Receive + Send + Stealth CLI demo (prints Etherscan links)
-npm run demo:sepolia
-
-# Or open the Web UI and switch the top-right dropdown to "Ethereum Sepolia"
-npm run ui
+npx hardhat verify --network sepolia <CONTRACT_ADDRESS> <CONSTRUCTOR_ARGS...>
 ```
 
 ---

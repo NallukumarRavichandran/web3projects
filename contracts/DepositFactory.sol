@@ -68,6 +68,17 @@ contract DepositFactory {
         }
     }
 
+    /// @notice Sweeps `token` from multiple deposit salts in a single transaction.
+    function deployAndSweepBatchToken(bytes32[] calldata salts, address token)
+        external
+    {
+        if (token == address(0)) revert ZeroAddress();
+        uint256 len = salts.length;
+        for (uint256 i = 0; i < len; i++) {
+            deployAndSweepToken(salts[i], token);
+        }
+    }
+
     function _ensureProxy(bytes32 salt) internal returns (address proxy) {
         proxy = Clones.predictDeterministicAddress(implementation, salt, address(this));
         if (proxy.code.length == 0) {

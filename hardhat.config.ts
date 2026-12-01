@@ -30,4 +30,9 @@ export default defineConfig({
       accounts: relayerKey ? [relayerKey] : [],
     },
   },
+  verify: {
+    etherscan: {
+      apiKey: process.env.ETHERSCAN_API_KEY || "",
+    },
+  },
 });

@@ -65,6 +65,7 @@ export function ensureSepoliaEnv(
   let mainVaultAddress = readVal("MAIN_VAULT_ADDRESS");
   let hotKey = readVal("HOT_PAYOUT_PRIVATE_KEY");
   let senderKey = readVal("DEMO_SENDER_PRIVATE_KEY");
+  let saltSecret = readVal("SALT_SECRET");
   let rpcUrl =
     readVal("SEPOLIA_RPC_URL") ||
     "https://ethereum-sepolia-rpc.publicnode.com";
@@ -126,6 +127,11 @@ export function ensureSepoliaEnv(
     content = upsertEnvValue(content, "DEMO_SENDER_PRIVATE_KEY", senderKey);
     createdNew = true;
   }
+  if (!saltSecret) {
+    saltSecret = ethers.hexlify(ethers.randomBytes(16));
+    content = upsertEnvValue(content, "SALT_SECRET", saltSecret);
+    createdNew = true;
+  }
 
   content = upsertEnvValue(content, "NETWORK", "sepolia");
   fs.writeFileSync(envPath, content);
@@ -137,6 +143,7 @@ export function ensureSepoliaEnv(
   process.env.MAIN_VAULT_ADDRESS = mainVaultAddress;
   process.env.HOT_PAYOUT_PRIVATE_KEY = hotKey;
   process.env.DEMO_SENDER_PRIVATE_KEY = senderKey;
+  process.env.SALT_SECRET = saltSecret;
 
   return {
     createdNew,

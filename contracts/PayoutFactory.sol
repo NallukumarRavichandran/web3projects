@@ -84,9 +84,12 @@ contract PayoutFactory is Ownable {
         if (amount == 0) revert ZeroAmount();
 
         proxy = _ensureProxy(salt);
+        uint256 balBefore = IERC20(token).balanceOf(proxy);
         IERC20(token).safeTransferFrom(msg.sender, proxy, amount);
-        IPayoutProxy(proxy).forwardToken(token, recipient, amount);
-        emit OutboundPayout(salt, proxy, recipient, token, amount);
+        uint256 received = IERC20(token).balanceOf(proxy) - balBefore;
+        if (received == 0) revert ZeroAmount();
+        IPayoutProxy(proxy).forwardToken(token, recipient, received);
+        emit OutboundPayout(salt, proxy, recipient, token, received);
     }
 
     function _ensureProxy(bytes32 salt) internal returns (address proxy) {

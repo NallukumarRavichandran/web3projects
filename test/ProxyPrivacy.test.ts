@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { expect } from "chai";
 import { network } from "hardhat";
 import {
@@ -5,6 +8,8 @@ import {
   deriveStealthAddress,
   recoverStealthPrivateKey,
 } from "../src/stealth.js";
+import { saltFromReference } from "../src/chain.js";
+import { AutoSweeper } from "../src/sweeper.js";
 
 describe("Web3 Proxy Privacy (Send & Receive Address Hiding)", function () {
   it("Receive Flow: predicts zero-gas CREATE2 address, receives ETH before deploy, and sweeps to Main Vault", async function () {
@@ -211,5 +216,70 @@ describe("Web3 Proxy Privacy (Send & Receive Address Hiding)", function () {
 
     expect(recovered.stealthAddress).to.equal(payment.stealthAddress);
     expect(recovered.viewTag).to.equal(payment.viewTag);
+  });
+
+  it("Batch ERC-20 Sweep: sweeps multiple counterfactual deposits in one transaction", async function () {
+    const { ethers } = await network.create();
+    const [relayer, mainVault, sender] = await ethers.getSigners();
+
+    const forwarder = await ethers.deployContract("DepositForwarder", [
+      mainVault.address,
+    ]);
+    const factory = await ethers.deployContract("DepositFactory", [
+      await forwarder.getAddress(),
+    ]);
+    const usdc = await ethers.deployContract("MockERC20", [
+      "Test USD Coin",
+      "tUSDC",
+      6,
+    ]);
+
+    const s1 = ethers.keccak256(ethers.toUtf8Bytes("batch-inv-1"));
+    const s2 = ethers.keccak256(ethers.toUtf8Bytes("batch-inv-2"));
+    const p1 = await factory.computeAddress(s1);
+    const p2 = await factory.computeAddress(s2);
+
+    await usdc.mint(sender.address, 300_000_000n);
+    await (usdc.connect(sender) as typeof usdc).transfer(p1, 100_000_000n);
+    await (usdc.connect(sender) as typeof usdc).transfer(p2, 200_000_000n);
+
+    await (factory.connect(relayer) as typeof factory).deployAndSweepBatchToken(
+      [s1, s2],
+      await usdc.getAddress()
+    );
+
+    expect(await usdc.balanceOf(p1)).to.equal(0n);
+    expect(await usdc.balanceOf(p2)).to.equal(0n);
+    expect(await usdc.balanceOf(mainVault.address)).to.equal(300_000_000n);
+  });
+
+  it("Secret Salt & AutoSweeper Persistence: prevents enumeration and persists watchlist", function () {
+    const publicSalt = saltFromReference("invoice-1001", "");
+    const secretSalt = saltFromReference("invoice-1001", "super-secret-key");
+    expect(secretSalt).to.not.equal(publicSalt);
+
+    const tmpFile = path.join(
+      os.tmpdir(),
+      `web3-proxy-watch-${Date.now()}.json`
+    );
+    try {
+      const sweeperA = new AutoSweeper({
+        storePath: tmpFile,
+        minEthWei: 1000n,
+      });
+      sweeperA.watch({
+        reference: "inv-persist-1",
+        proxyAddress: "0x0000000000000000000000000000000000001234",
+        asset: "ETH",
+        network: "localhost",
+      });
+
+      const sweeperB = new AutoSweeper({ storePath: tmpFile });
+      const loaded = sweeperB.list("localhost");
+      expect(loaded).to.have.lengthOf(1);
+      expect(loaded[0].reference).to.equal("inv-persist-1");
+    } finally {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+    }
   });
 });
