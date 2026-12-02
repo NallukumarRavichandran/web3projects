@@ -40,5 +40,28 @@
     "spendTx": "0x45ad1d1d3c92e373a092518ad12073eb7e791e66f34b06f38c5764dadf40ef18",
     "spendBlock": 12258336,
     "spendExplorer": "https://sepolia.etherscan.io/tx/0x45ad1d1d3c92e373a092518ad12073eb7e791e66f34b06f38c5764dadf40ef18"
+  },
+  "coinbaseLiveFlow": {
+    "ref": "coinbase-live-1",
+    "coinbaseSender": "0x82BA0544cd9Eb56D08b6cae2f9961808cD5409A4",
+    "depositProxy": "0xE6979E9125e7Be9358668A9FB4C78cDf9CB388d0",
+    "stealthAddress": "0x37c29bb5D096FaB8a74a32A806DBA1eBBE0E8970",
+    "ephemeralPublicKey": "0x025cd763fd2258b9249a9db753eb68bd8554e1b68fabf2ac5869ea80b44b94d37c",
+    "viewTag": "0x08",
+    "depositAmountEth": "0.00000600947092618",
+    "sweepTx": "0x4eec2f2871e6e6f137ce411d1b3c596e9a36d3e58629d68ad6dd7b6aa83c4f8c",
+    "sweepBlock": 12258376,
+    "sweepGasUsed": "414726",
+    "sweepExplorer": "https://sepolia.etherscan.io/tx/0x4eec2f2871e6e6f137ce411d1b3c596e9a36d3e58629d68ad6dd7b6aa83c4f8c",
+    "directStealthSpend": {
+      "fromStealth": "0x37c29bb5D096FaB8a74a32A806DBA1eBBE0E8970",
+      "toRecipient": "0xa8c547bC69Ffe1c2Bd21ffB1681021eaA4E0aa0a",
+      "amountEth": "0.000002",
+      "spendTx": "0x34305b360df0c7d7ca1a5254e0d8d6aed70b68d46549969a1fa2a0a81b0f975c",
+      "spendBlock": 12258398,
+      "spendGasUsed": "204600",
+      "spendExplorer": "https://sepolia.etherscan.io/tx/0x34305b360df0c7d7ca1a5254e0d8d6aed70b68d46549969a1fa2a0a81b0f975c",
+      "remainingBalanceAtStealthEth": "0.00000400946888018"
+    }
   }
 }
