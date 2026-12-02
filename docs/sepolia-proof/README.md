@@ -136,3 +136,9 @@ The Relayer wallet (`0x0D77f24313BB830533E7916752e218C322963D2c`) was funded wit
 | **5. Outbound Payout via Fresh `PayoutProxy` (`coinbase-payout-1`)** | Sent `0.0005 ETH` via fresh proxy [`0xb88671e7130fD252e7a2fd3d13Ceea2D5b614Ae9`](https://sepolia.etherscan.io/address/0xb88671e7130fD252e7a2fd3d13Ceea2D5b614Ae9) → Coinbase Wallet (Gas `322515`) | [`0x0decc213c7b1f60142b98a7d579e0f0b3e8a09260e5b69b712833d49b04123c1`](https://sepolia.etherscan.io/tx/0x0decc213c7b1f60142b98a7d579e0f0b3e8a09260e5b69b712833d49b04123c1) |
 
 ![Coinbase Wallet Send to Counterfactual Deposit Proxy](12-coinbase-wallet-send.png)
+
+![StealthDepositFactory Atomic Sweep to Stealth S](13-stealth-sweep-from-coinbase-proxy.jpg)
+
+![Direct Outbound Spend from Recovered Stealth S](14-direct-stealth-spend.jpg)
+
+![Stealth Address S Remaining Balance on Etherscan](15-stealth-address-remaining-balance.jpg)
