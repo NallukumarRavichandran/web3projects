@@ -29,6 +29,21 @@ import {
 const sweeper = new AutoSweeper();
 sweeper.start(6000);
 
+// Master stealth meta-keys held in memory for stealth-routed deposit proxies (never exposed over HTTP)
+const masterStealthMeta = generateStealthMetaKeys();
+const stealthOrderStore = new Map<
+  string,
+  {
+    reference: string;
+    orderSalt: string;
+    depositProxy: string;
+    stealthAddress: string;
+    ephemeralPublicKey: string;
+    viewTag: string;
+    network: string;
+  }
+>();
+
 interface RuntimeContext {
   net: NetworkInfo;
   deployment: DeploymentInfo;
@@ -356,6 +371,177 @@ app.post("/api/send/execute", async (req, res) => {
       gasUsed,
       explorerTx: ctx.net.explorerUrl
         ? `${ctx.net.explorerUrl}/tx/${txHash}`
+        : null,
+    });
+  } catch (err: any) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+app.post("/api/stealth-receive/create", async (req, res) => {
+  try {
+    const { reference, network } = (req.body || {}) as {
+      reference?: string;
+      network?: string;
+    };
+    const ref = reference?.trim() || `stealth-pay-${Date.now()}`;
+    const ctx = getRuntime(network);
+    if (!ctx.deployment.stealthDepositFactory) {
+      return res.status(400).json({
+        ok: false,
+        error: "StealthDepositFactory not deployed on this network yet.",
+      });
+    }
+
+    const orderSalt = saltFromReference(ref);
+    const payment = deriveStealthAddress(
+      masterStealthMeta.spendingPublicKey,
+      masterStealthMeta.viewingPublicKey
+    );
+    const sdfArt = loadArtifact(
+      "StealthDepositFactory.sol",
+      "StealthDepositFactory"
+    );
+    const sdf = new ethers.Contract(
+      ctx.deployment.stealthDepositFactory,
+      sdfArt.abi,
+      ctx.provider
+    );
+    const depositProxy: string = await sdf.computeAddress(
+      orderSalt,
+      payment.stealthAddress
+    );
+
+    const record = {
+      reference: ref,
+      orderSalt,
+      depositProxy,
+      stealthAddress: payment.stealthAddress,
+      ephemeralPublicKey: payment.ephemeralPublicKey,
+      viewTag: payment.viewTag,
+      network: ctx.net.name,
+    };
+    stealthOrderStore.set(`${ctx.net.name}:${orderSalt}`, record);
+
+    res.json({
+      ok: true,
+      metaAddress: masterStealthMeta.metaAddress,
+      ...record,
+    });
+  } catch (err: any) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+app.post("/api/stealth-receive/sweep", async (req, res) => {
+  try {
+    const { reference, asset, network } = (req.body || {}) as {
+      reference?: string;
+      asset?: "ETH" | "USDC";
+      network?: string;
+    };
+    if (!reference?.trim()) {
+      return res.status(400).json({ ok: false, error: "reference is required" });
+    }
+    const ctx = getRuntime(network);
+    if (!ctx.deployment.stealthDepositFactory) {
+      return res.status(400).json({
+        ok: false,
+        error: "StealthDepositFactory not deployed on this network yet.",
+      });
+    }
+    const orderSalt = saltFromReference(reference);
+    const record = stealthOrderStore.get(`${ctx.net.name}:${orderSalt}`);
+    if (!record) {
+      return res.status(404).json({
+        ok: false,
+        error: "Stealth order not found. Create it first via /api/stealth-receive/create.",
+      });
+    }
+
+    const sdfArt = loadArtifact(
+      "StealthDepositFactory.sol",
+      "StealthDepositFactory"
+    );
+    const sdf = new ethers.Contract(
+      ctx.deployment.stealthDepositFactory,
+      sdfArt.abi,
+      ctx.relayer
+    );
+    const tx =
+      asset === "USDC"
+        ? await sdf.deployAndSweepToken(
+            orderSalt,
+            record.stealthAddress,
+            ctx.deployment.mockUsdc
+          )
+        : await sdf.deployAndSweepNative(orderSalt, record.stealthAddress);
+    const receipt = await tx.wait();
+
+    res.json({
+      ok: true,
+      depositProxy: record.depositProxy,
+      stealthAddress: record.stealthAddress,
+      txHash: tx.hash,
+      gasUsed: receipt?.gasUsed?.toString() || null,
+      explorerTx: ctx.net.explorerUrl
+        ? `${ctx.net.explorerUrl}/tx/${tx.hash}`
+        : null,
+    });
+  } catch (err: any) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+app.post("/api/stealth-receive/spend", async (req, res) => {
+  try {
+    const { reference, recipient, amount, network } = (req.body || {}) as {
+      reference?: string;
+      recipient?: string;
+      amount?: string;
+      network?: string;
+    };
+    if (!reference?.trim()) {
+      return res.status(400).json({ ok: false, error: "reference is required" });
+    }
+    if (!recipient || !ethers.isAddress(recipient)) {
+      return res
+        .status(400)
+        .json({ ok: false, error: "Valid recipient address is required" });
+    }
+    const ctx = getRuntime(network);
+    const orderSalt = saltFromReference(reference);
+    const record = stealthOrderStore.get(`${ctx.net.name}:${orderSalt}`);
+    if (!record) {
+      return res.status(404).json({
+        ok: false,
+        error: "Stealth order not found.",
+      });
+    }
+
+    const recovered = recoverStealthPrivateKey(
+      masterStealthMeta.spendingPrivateKey,
+      masterStealthMeta.viewingPrivateKey,
+      record.ephemeralPublicKey
+    );
+    const stealthWallet = new ethers.Wallet(
+      recovered.stealthPrivateKey,
+      ctx.provider
+    );
+    const tx = await stealthWallet.sendTransaction({
+      to: recipient,
+      value: ethers.parseEther(amount?.trim() || "0.0002"),
+    });
+    const receipt = await tx.wait();
+
+    res.json({
+      ok: true,
+      fromStealthAddress: recovered.stealthAddress,
+      recipient,
+      txHash: tx.hash,
+      gasUsed: receipt?.gasUsed?.toString() || null,
+      explorerTx: ctx.net.explorerUrl
+        ? `${ctx.net.explorerUrl}/tx/${tx.hash}`
         : null,
     });
   } catch (err: any) {

@@ -1,0 +1,44 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "timestamp": "2026-12-02T18:34:52.675Z",
+  "stealthDepositForwarder": "0x3607eA5C2d23EFa00F3bF37d40f871DdD70E45fC",
+  "stealthDepositFactory": "0x742d9b716036D78A8CE240f5641D9792A56653e3",
+  "metaAddress": "st:eth:0x03e2032b6f72ce6ec772d35d82b3275a724c98a2c9a1a15b98ed6166c14d127536039c13039f3ec808cd2be2cfd9fb0f48f9f69706d80b0b8ea625c52c6537ddd343",
+  "payment1": {
+    "ref": "stealth-pay-1-1796236429938",
+    "depositProxy": "0x54c9Fb76cdfaDdDdA8ac88353C2ab86ce987A78A",
+    "stealthAddress": "0xe64BE8c75eC630aBbF97ab951f75477162CB59ea",
+    "ephemeralPublicKey": "0x036eefbe88661412ca751615bf6582f1c639ea878322e1b16707f4addfabc9ef9a",
+    "viewTag": "0x62",
+    "depositTx": "0x955a0b6335d506746bd5ec9af6a380937aa1c67540864bc9c690985a3b5d181d",
+    "depositBlock": 12258332,
+    "depositExplorer": "https://sepolia.etherscan.io/tx/0x955a0b6335d506746bd5ec9af6a380937aa1c67540864bc9c690985a3b5d181d",
+    "sweepTx": "0xe4170380bcf896532964c5478832f43228fbf9903e69d82807a8631394f69818",
+    "sweepBlock": 12258333,
+    "sweepGasUsed": "414726",
+    "sweepExplorer": "https://sepolia.etherscan.io/tx/0xe4170380bcf896532964c5478832f43228fbf9903e69d82807a8631394f69818"
+  },
+  "payment2": {
+    "ref": "stealth-pay-2-1796236457745",
+    "depositProxy": "0x9D7d6B22b57F95A474e7266Be2343a1293f5800C",
+    "stealthAddress": "0xD19083BAff40DA8bcE686B9378a6Ce42436e22B3",
+    "ephemeralPublicKey": "0x02e89e650b68fc4df04a72f9af75474e6caf829778838b4835a1c1076748944850",
+    "viewTag": "0xbc",
+    "depositTx": "0xd6fed08ad8c7359e4b111740070f0d4bab530be24fac9ea3bada409c9fcfb5bb",
+    "depositBlock": 12258334,
+    "depositExplorer": "https://sepolia.etherscan.io/tx/0xd6fed08ad8c7359e4b111740070f0d4bab530be24fac9ea3bada409c9fcfb5bb",
+    "sweepTx": "0xa5f89670779c6a3513d72768e797c262097fb216410fe919e73d057bd7e0ae8e",
+    "sweepBlock": 12258335,
+    "sweepGasUsed": "414726",
+    "sweepExplorer": "https://sepolia.etherscan.io/tx/0xa5f89670779c6a3513d72768e797c262097fb216410fe919e73d057bd7e0ae8e"
+  },
+  "stealthSpendFromS1": {
+    "fromStealth": "0xe64BE8c75eC630aBbF97ab951f75477162CB59ea",
+    "toRecipient": "0xd08F04b7bD22976bCd5C291A69eD059735BA7aaA",
+    "amountEth": "0.0002",
+    "spendTx": "0x45ad1d1d3c92e373a092518ad12073eb7e791e66f34b06f38c5764dadf40ef18",
+    "spendBlock": 12258336,
+    "spendExplorer": "https://sepolia.etherscan.io/tx/0x45ad1d1d3c92e373a092518ad12073eb7e791e66f34b06f38c5764dadf40ef18"
+  }
+}

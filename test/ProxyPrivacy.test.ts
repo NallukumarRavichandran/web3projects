@@ -500,4 +500,119 @@ describe("Web3 Proxy Privacy (Send & Receive Address Hiding)", function () {
     expect(serialized).to.not.include("hotKey");
     expect(serialized).to.not.include("senderKey");
   });
+
+  it("StealthDepositFactory: per-payment fresh stealth + CREATE2 proxy, immutable destination, and key recovery spend", async function () {
+    const { ethers } = await network.create();
+    const [relayer, sender, attacker, externalRecipient] =
+      await ethers.getSigners();
+
+    const impl = await ethers.deployContract("StealthDepositForwarder");
+    const factory = await ethers.deployContract("StealthDepositFactory", [
+      await impl.getAddress(),
+    ]);
+    const usdc = await ethers.deployContract("MockERC20", [
+      "Test USD Coin",
+      "tUSDC",
+      6,
+    ]);
+
+    // Implementation contract cannot be initialized by anyone
+    await expect(impl.initialize(attacker.address)).to.be.revertedWithCustomError(
+      impl,
+      "AlreadyInitialized"
+    );
+
+    // Master wallet generates its stealth meta-keys once (kept off-chain)
+    const masterMeta = generateStealthMetaKeys();
+
+    // Payment 1 -> fresh stealth S1 + fresh proxy P1
+    const order1 = ethers.keccak256(ethers.toUtf8Bytes("payment-1"));
+    const s1 = deriveStealthAddress(
+      masterMeta.spendingPublicKey,
+      masterMeta.viewingPublicKey
+    );
+    const p1 = await factory.computeAddress(order1, s1.stealthAddress);
+
+    // Payment 2 -> fresh stealth S2 + fresh proxy P2
+    const order2 = ethers.keccak256(ethers.toUtf8Bytes("payment-2"));
+    const s2 = deriveStealthAddress(
+      masterMeta.spendingPublicKey,
+      masterMeta.viewingPublicKey
+    );
+    const p2 = await factory.computeAddress(order2, s2.stealthAddress);
+
+    expect(s1.stealthAddress).to.not.equal(s2.stealthAddress);
+    expect(p1).to.not.equal(p2);
+    expect(await ethers.provider.getCode(p1)).to.equal("0x");
+    expect(await ethers.provider.getCode(p2)).to.equal("0x");
+
+    // Sender funds P1 and P2 with ETH, and P1 with tUSDC
+    const amt1 = ethers.parseEther("0.5");
+    const amt2 = ethers.parseEther("0.75");
+    const tokenAmt = 40_000_000n;
+    await sender.sendTransaction({ to: p1, value: amt1 });
+    await sender.sendTransaction({ to: p2, value: amt2 });
+    await usdc.mint(p1, tokenAmt);
+
+    // Attacker tries to redirect P1 by passing attacker.address with order1:
+    // That hashes to a completely different CREATE2 address with 0 balance!
+    const factoryAsAttacker = factory.connect(attacker) as typeof factory;
+    await factoryAsAttacker.deployAndSweepNative(order1, attacker.address);
+    expect(await ethers.provider.getBalance(p1)).to.equal(amt1);
+
+    // Relayer sweeps P1 -> S1 (ETH + tUSDC) and P2 -> S2 (ETH)
+    await expect(
+      (factory.connect(relayer) as typeof factory).deployAndSweepNative(
+        order1,
+        s1.stealthAddress
+      )
+    )
+      .to.emit(factory, "StealthSwept")
+      .withArgs(order1, p1, s1.stealthAddress, ethers.ZeroAddress, amt1);
+
+    await (factory.connect(relayer) as typeof factory).deployAndSweepToken(
+      order1,
+      s1.stealthAddress,
+      await usdc.getAddress()
+    );
+    await (factory.connect(relayer) as typeof factory).deployAndSweepNative(
+      order2,
+      s2.stealthAddress
+    );
+
+    expect(await ethers.provider.getBalance(s1.stealthAddress)).to.equal(amt1);
+    expect(await usdc.balanceOf(s1.stealthAddress)).to.equal(tokenAmt);
+    expect(await ethers.provider.getBalance(s2.stealthAddress)).to.equal(amt2);
+
+    // Deployed proxy P1 cannot be re-initialized
+    const deployedP1 = await ethers.getContractAt(
+      "StealthDepositForwarder",
+      p1,
+      attacker
+    );
+    await expect(
+      deployedP1.initialize(attacker.address)
+    ).to.be.revertedWithCustomError(deployedP1, "AlreadyInitialized");
+
+    // Master wallet recovers S1 private key off-chain and spends directly from S1 (no consolidation!)
+    const rec1 = recoverStealthPrivateKey(
+      masterMeta.spendingPrivateKey,
+      masterMeta.viewingPrivateKey,
+      s1.ephemeralPublicKey
+    );
+    expect(rec1.stealthAddress).to.equal(s1.stealthAddress);
+
+    const s1Wallet = new ethers.Wallet(rec1.stealthPrivateKey, ethers.provider);
+    const extBefore = await ethers.provider.getBalance(externalRecipient.address);
+    const spendAmt = ethers.parseEther("0.2");
+    await (
+      await s1Wallet.sendTransaction({
+        to: externalRecipient.address,
+        value: spendAmt,
+      })
+    ).wait();
+    expect(await ethers.provider.getBalance(externalRecipient.address)).to.equal(
+      extBefore + spendAmt
+    );
+  });
 });

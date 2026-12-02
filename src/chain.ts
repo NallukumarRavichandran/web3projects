@@ -10,6 +10,8 @@ export interface DeploymentInfo {
   mainVault: string;
   depositForwarder: string;
   depositFactory: string;
+  stealthDepositForwarder?: string;
+  stealthDepositFactory?: string;
   payoutFactory: string;
   mockUsdc: string;
 }

@@ -79,12 +79,27 @@ export async function deployAllContracts(
     await tx.wait();
   }
 
-  onProgress?.("4/4 Deploying MockERC20 (tUSDC)...");
+  onProgress?.("4/6 Deploying MockERC20 (tUSDC)...");
   const { address: mockUsdc } = await deployContract(
     deployer,
     "MockERC20.sol",
     "MockERC20",
     ["Test USD Coin", "tUSDC", 6]
+  );
+
+  onProgress?.("5/6 Deploying StealthDepositForwarder...");
+  const { address: stealthDepositForwarder } = await deployContract(
+    deployer,
+    "StealthDepositForwarder.sol",
+    "StealthDepositForwarder"
+  );
+
+  onProgress?.("6/6 Deploying StealthDepositFactory...");
+  const { address: stealthDepositFactory } = await deployContract(
+    deployer,
+    "StealthDepositFactory.sol",
+    "StealthDepositFactory",
+    [stealthDepositForwarder]
   );
 
   const info: DeploymentInfo = {
@@ -95,6 +110,8 @@ export async function deployAllContracts(
     mainVault,
     depositForwarder,
     depositFactory,
+    stealthDepositForwarder,
+    stealthDepositFactory,
     payoutFactory,
     mockUsdc,
   };

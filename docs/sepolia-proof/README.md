@@ -101,3 +101,24 @@ The Relayer wallet (`0x0D77f24313BB830533E7916752e218C322963D2c`) was funded wit
 ![DepositFactory Contract on Sepolia Etherscan](10-deposit-factory-contract.jpg)
 
 ![PayoutFactory Contract on Sepolia Etherscan](11-payout-factory-contract.jpg)
+
+---
+
+## 6. Stealth-Routed Multi-Payment Flow (`StealthDepositFactory`)
+
+**Raw Stealth Proof JSON:** [`stealth-proof.json`](stealth-proof.json)
+
+- **StealthDepositForwarder:** [`0x3607eA5C2d23EFa00F3bF37d40f871DdD70E45fC`](https://sepolia.etherscan.io/address/0x3607eA5C2d23EFa00F3bF37d40f871DdD70E45fC)
+- **StealthDepositFactory:** [`0x742d9b716036D78A8CE240f5641D9792A56653e3`](https://sepolia.etherscan.io/address/0x742d9b716036D78A8CE240f5641D9792A56653e3)
+
+| Step | Proxy / Stealth Address | Amount | Block | Transaction Hash |
+|---|---|---|---|---|
+| **Payment 1 Deposit** | `P₁ = 0x54c9Fb76cdfaDdDdA8ac88353C2ab86ce987A78A` | `0.0005 ETH` | `12258332` | [`0x955a0b6335d506746bd5ec9af6a380937aa1c67540864bc9c690985a3b5d181d`](https://sepolia.etherscan.io/tx/0x955a0b6335d506746bd5ec9af6a380937aa1c67540864bc9c690985a3b5d181d) |
+| **Payment 1 Sweep → `S₁`** | `S₁ = 0xe64BE8c75eC630aBbF97ab951f75477162CB59ea` | `0.0005 ETH` | `12258333` | [`0xe4170380bcf896532964c5478832f43228fbf9903e69d82807a8631394f69818`](https://sepolia.etherscan.io/tx/0xe4170380bcf896532964c5478832f43228fbf9903e69d82807a8631394f69818) |
+| **Payment 2 Deposit** | `P₂ = 0x9D7d6B22b57F95A474e7266Be2343a1293f5800C` | `0.0005 ETH` | `12258334` | [`0xd6fed08ad8c7359e4b111740070f0d4bab530be24fac9ea3bada409c9fcfb5bb`](https://sepolia.etherscan.io/tx/0xd6fed08ad8c7359e4b111740070f0d4bab530be24fac9ea3bada409c9fcfb5bb) |
+| **Payment 2 Sweep → `S₂`** | `S₂ = 0xD19083BAff40DA8bcE686B9378a6Ce42436e22B3` | `0.0005 ETH` | `12258335` | [`0xa5f89670779c6a3513d72768e797c262097fb216410fe919e73d057bd7e0ae8e`](https://sepolia.etherscan.io/tx/0xa5f89670779c6a3513d72768e797c262097fb216410fe919e73d057bd7e0ae8e) |
+| **Direct Spend from Recovered `S₁`** | `S₁ → 0xd08F04b7bD22976bCd5C291A69eD059735BA7aaA` | `0.0002 ETH` | `12258336` | [`0x45ad1d1d3c92e373a092518ad12073eb7e791e66f34b06f38c5764dadf40ef18`](https://sepolia.etherscan.io/tx/0x45ad1d1d3c92e373a092518ad12073eb7e791e66f34b06f38c5764dadf40ef18) |
+
+### What Etherscan Shows vs. What Is Improved
+- **Still publicly visible on Etherscan:** Each individual deposit (`DemoSender → Pᵢ`), each sweep (`Pᵢ → Sᵢ`), exact amounts, timestamps, the relayer executing `deployAndSweepNative`, and the subsequent spending transaction out of `S₁`.
+- **Privacy improvement:** Unlike `DepositFactory` (which sweeps every payment to a single static `MainVault`), `P₁` and `P₂` sweep to distinct, unlinked ERC-5564 stealth addresses (`S₁` and `S₂`). The transactions do **not** expose a common master-wallet destination or consolidated balance through the demonstrated flow.
