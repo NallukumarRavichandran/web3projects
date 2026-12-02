@@ -122,3 +122,14 @@ The Relayer wallet (`0x0D77f24313BB830533E7916752e218C322963D2c`) was funded wit
 ### What Etherscan Shows vs. What Is Improved
 - **Still publicly visible on Etherscan:** Each individual deposit (`DemoSender → Pᵢ`), each sweep (`Pᵢ → Sᵢ`), exact amounts, timestamps, the relayer executing `deployAndSweepNative`, and the subsequent spending transaction out of `S₁`.
 - **Privacy improvement:** Unlike `DepositFactory` (which sweeps every payment to a single static `MainVault`), `P₁` and `P₂` sweep to distinct, unlinked ERC-5564 stealth addresses (`S₁` and `S₂`). The transactions do **not** expose a common master-wallet destination or consolidated balance through the demonstrated flow.
+
+---
+
+## 7. Coinbase Wallet Live End-to-End Demo (`0x82BA0544cd9Eb56D08b6cae2f9961808cD5409A4`)
+
+| Step | Details | Transaction / Address |
+|---|---|---|
+| **1. Fund Coinbase Wallet** | `0.005 Sepolia ETH` sent to `0x82BA0544cd9Eb56D08b6cae2f9961808cD5409A4` (Block `12258264`) | [`0xf009000a41c26cd9e6763d83c00258ee4c475e57c773fde0580c54a33b6c0d6c`](https://sepolia.etherscan.io/tx/0xf009000a41c26cd9e6763d83c00258ee4c475e57c773fde0580c54a33b6c0d6c) |
+| **2. Coinbase Wallet → Fresh Proxy (`coinbase-live-1`)** | Sent `0.00000600947092618 ETH` to counterfactual proxy `P` | [`0xE6979E9125e7Be9358668A9FB4C78cDf9CB388d0`](https://sepolia.etherscan.io/address/0xE6979E9125e7Be9358668A9FB4C78cDf9CB388d0) |
+| **3. Atomic Sweep `P → Stealth S`** | Swept `0.00000600947092618 ETH` to [`0x37c29bb5D096FaB8a74a32A806DBA1eBBE0E8970`](https://sepolia.etherscan.io/address/0x37c29bb5D096FaB8a74a32A806DBA1eBBE0E8970) (Gas `414726`) | [`0x4eec2f2871e6e6f137ce411d1b3c596e9a36d3e58629d68ad6dd7b6aa83c4f8c`](https://sepolia.etherscan.io/tx/0x4eec2f2871e6e6f137ce411d1b3c596e9a36d3e58629d68ad6dd7b6aa83c4f8c) |
+| **4. Outbound Payout via Fresh `PayoutProxy` (`coinbase-payout-1`)** | Sent `0.0005 ETH` via fresh proxy [`0xb88671e7130fD252e7a2fd3d13Ceea2D5b614Ae9`](https://sepolia.etherscan.io/address/0xb88671e7130fD252e7a2fd3d13Ceea2D5b614Ae9) → Coinbase Wallet (Gas `322515`) | [`0x0decc213c7b1f60142b98a7d579e0f0b3e8a09260e5b69b712833d49b04123c1`](https://sepolia.etherscan.io/tx/0x0decc213c7b1f60142b98a7d579e0f0b3e8a09260e5b69b712833d49b04123c1) |
