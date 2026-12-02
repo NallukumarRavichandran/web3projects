@@ -1,10 +1,12 @@
 import { expect } from "chai";
 import { network } from "hardhat";
+import * as stealthSdk from "@scopelift/stealth-address-sdk";
 import {
   generateStealthMetaKeys,
   deriveStealthAddress,
   recoverStealthPrivateKey,
 } from "../src/stealth.js";
+import { getExistingSepoliaAddresses } from "../src/envSetup.js";
 
 describe("Web3 Proxy Privacy (Send & Receive Address Hiding)", function () {
   it("Receive Flow: predicts zero-gas CREATE2 address, receives ETH before deploy, and sweeps to Main Vault", async function () {
@@ -211,5 +213,291 @@ describe("Web3 Proxy Privacy (Send & Receive Address Hiding)", function () {
 
     expect(recovered.stealthAddress).to.equal(payment.stealthAddress);
     expect(recovered.viewTag).to.equal(payment.viewTag);
+  });
+
+  it("Stealth Address (ERC-5564): interoperates bidirectionally with @scopelift/stealth-address-sdk (Scheme ID 1)", async function () {
+    const meta = generateStealthMetaKeys();
+
+    // 1. Deterministic test vector cross-check
+    const fixedEphemeral =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+    const mineDet = deriveStealthAddress(
+      meta.spendingPublicKey,
+      meta.viewingPublicKey,
+      fixedEphemeral
+    );
+    const sdkCheckDet = stealthSdk.checkStealthAddress({
+      ephemeralPublicKey: mineDet.ephemeralPublicKey as `0x${string}`,
+      schemeId: stealthSdk.VALID_SCHEME_ID.SCHEME_ID_1,
+      spendingPublicKey: meta.spendingPublicKey as `0x${string}`,
+      userStealthAddress: mineDet.stealthAddress as `0x${string}`,
+      viewingPrivateKey: meta.viewingPrivateKey as `0x${string}`,
+      viewTag: mineDet.viewTag as `0x${string}`,
+    });
+    expect(sdkCheckDet).to.equal(true);
+
+    // 2. ScopeLift SDK generates -> our recoverStealthPrivateKey recovers identical address, viewTag & private key
+    const sdkGen = stealthSdk.generateStealthAddress({
+      stealthMetaAddressURI: meta.metaAddress,
+    });
+    const recMine = recoverStealthPrivateKey(
+      meta.spendingPrivateKey,
+      meta.viewingPrivateKey,
+      sdkGen.ephemeralPublicKey
+    );
+    const recSdk = stealthSdk.computeStealthKey({
+      schemeId: stealthSdk.VALID_SCHEME_ID.SCHEME_ID_1,
+      ephemeralPublicKey: sdkGen.ephemeralPublicKey,
+      spendingPrivateKey: meta.spendingPrivateKey as `0x${string}`,
+      viewingPrivateKey: meta.viewingPrivateKey as `0x${string}`,
+    });
+    expect(recMine.stealthAddress.toLowerCase()).to.equal(
+      sdkGen.stealthAddress.toLowerCase()
+    );
+    expect(recMine.viewTag.toLowerCase()).to.equal(
+      sdkGen.viewTag.toLowerCase()
+    );
+    expect(recMine.stealthPrivateKey.toLowerCase()).to.equal(
+      recSdk.toLowerCase()
+    );
+
+    // 3. Our deriveStealthAddress generates -> ScopeLift SDK verifies & recovers identical private key
+    const mineGen = deriveStealthAddress(
+      meta.spendingPublicKey,
+      meta.viewingPublicKey
+    );
+    const sdkPriv = stealthSdk.computeStealthKey({
+      schemeId: stealthSdk.VALID_SCHEME_ID.SCHEME_ID_1,
+      ephemeralPublicKey: mineGen.ephemeralPublicKey as `0x${string}`,
+      spendingPrivateKey: meta.spendingPrivateKey as `0x${string}`,
+      viewingPrivateKey: meta.viewingPrivateKey as `0x${string}`,
+    });
+    const recMine2 = recoverStealthPrivateKey(
+      meta.spendingPrivateKey,
+      meta.viewingPrivateKey,
+      mineGen.ephemeralPublicKey
+    );
+    expect(recMine2.stealthPrivateKey.toLowerCase()).to.equal(
+      sdkPriv.toLowerCase()
+    );
+
+    // 4. Wrong viewing key does not match
+    const otherMeta = generateStealthMetaKeys();
+    const wrongRec = recoverStealthPrivateKey(
+      meta.spendingPrivateKey,
+      otherMeta.viewingPrivateKey,
+      mineGen.ephemeralPublicKey
+    );
+    expect(wrongRec.stealthAddress).to.not.equal(mineGen.stealthAddress);
+  });
+
+  it("Security: unauthorized sweeping & direct proxy calls cannot redirect funds", async function () {
+    const { ethers } = await network.create();
+    const [, mainVault, sender, attacker] = await ethers.getSigners();
+
+    const forwarder = await ethers.deployContract("DepositForwarder", [
+      mainVault.address,
+    ]);
+    const factory = await ethers.deployContract("DepositFactory", [
+      await forwarder.getAddress(),
+    ]);
+    const usdc = await ethers.deployContract("MockERC20", [
+      "Test USD Coin",
+      "tUSDC",
+      6,
+    ]);
+
+    const salt = ethers.keccak256(ethers.toUtf8Bytes("unauth-sweep-1"));
+    const depositAddr = await factory.computeAddress(salt);
+    const ethAmount = ethers.parseEther("0.4");
+    const tokenAmount = 50_000_000n;
+
+    await sender.sendTransaction({ to: depositAddr, value: ethAmount });
+    await usdc.mint(depositAddr, tokenAmount);
+
+    const vaultEthBefore = await ethers.provider.getBalance(mainVault.address);
+    const attackerEthBefore = await ethers.provider.getBalance(attacker.address);
+
+    // Attacker triggers factory sweep: funds still go 100% to mainVault
+    const factoryAsAttacker = factory.connect(attacker) as typeof factory;
+    await factoryAsAttacker.deployAndSweepNative(salt);
+    await factoryAsAttacker.deployAndSweepToken(salt, await usdc.getAddress());
+
+    expect(await ethers.provider.getBalance(mainVault.address)).to.equal(
+      vaultEthBefore + ethAmount
+    );
+    expect(await usdc.balanceOf(mainVault.address)).to.equal(tokenAmount);
+    expect(await ethers.provider.getBalance(attacker.address)).to.be.lessThan(
+      attackerEthBefore
+    );
+
+    // Direct call to deployed proxy.sweepNative() / sweepToken() by attacker also sends to mainVault
+    const extraEth = ethers.parseEther("0.1");
+    await sender.sendTransaction({ to: depositAddr, value: extraEth });
+    const proxy = await ethers.getContractAt(
+      "DepositForwarder",
+      depositAddr,
+      attacker
+    );
+    await proxy.sweepNative();
+    expect(await ethers.provider.getBalance(mainVault.address)).to.equal(
+      vaultEthBefore + ethAmount + extraEth
+    );
+  });
+
+  it("Security: salt reuse, relayer management, and direct PayoutProxy calls", async function () {
+    const { ethers } = await network.create();
+    const [owner, relayer, recipient, attacker] = await ethers.getSigners();
+
+    const payoutFactory = await ethers.deployContract("PayoutFactory", [
+      owner.address,
+    ]);
+
+    // Non-owner cannot add/remove relayers
+    await expect(
+      (payoutFactory.connect(attacker) as typeof payoutFactory).setRelayer(
+        attacker.address,
+        true
+      )
+    ).to.be.revertedWithCustomError(payoutFactory, "OwnableUnauthorizedAccount");
+
+    // Owner authorizes relayer, then revokes
+    await (payoutFactory.connect(owner) as typeof payoutFactory).setRelayer(
+      relayer.address,
+      true
+    );
+    const salt = ethers.keccak256(ethers.toUtf8Bytes("reused-payout-salt"));
+    const proxyAddr = await payoutFactory.computeAddress(salt);
+
+    await (
+      payoutFactory.connect(relayer) as typeof payoutFactory
+    ).sendNativeViaFreshProxy(salt, recipient.address, {
+      value: ethers.parseEther("0.1"),
+    });
+
+    // Reusing same salt reuses the same proxy address (callers must use unique salts for privacy)
+    await (
+      payoutFactory.connect(relayer) as typeof payoutFactory
+    ).sendNativeViaFreshProxy(salt, recipient.address, {
+      value: ethers.parseEther("0.1"),
+    });
+    expect(await payoutFactory.computeAddress(salt)).to.equal(proxyAddr);
+
+    // Direct call to PayoutProxy bypassing PayoutFactory reverts with OnlyFactory
+    const proxy = await ethers.getContractAt(
+      "PayoutProxy",
+      proxyAddr,
+      attacker
+    );
+    await expect(
+      proxy.forwardNative(attacker.address, { value: 1n })
+    ).to.be.revertedWithCustomError(proxy, "OnlyFactory");
+    await expect(
+      proxy.forwardToken(ethers.ZeroAddress, attacker.address, 1n)
+    ).to.be.revertedWithCustomError(proxy, "OnlyFactory");
+
+    // Revoking relayer blocks further payouts
+    await (payoutFactory.connect(owner) as typeof payoutFactory).setRelayer(
+      relayer.address,
+      false
+    );
+    await expect(
+      (
+        payoutFactory.connect(relayer) as typeof payoutFactory
+      ).sendNativeViaFreshProxy(salt, recipient.address, {
+        value: ethers.parseEther("0.1"),
+      })
+    ).to.be.revertedWithCustomError(payoutFactory, "NotAuthorizedRelayer");
+  });
+
+  it("Security: handles failed ETH transfers, zero-value guards, and false-returning ERC-20s", async function () {
+    const { ethers } = await network.create();
+    const [owner, sender] = await ethers.getSigners();
+
+    const rejectEth = await ethers.deployContract("RejectEth");
+    const rejectAddr = await rejectEth.getAddress();
+    const badToken = await ethers.deployContract("FalseReturnERC20");
+    const badTokenAddr = await badToken.getAddress();
+
+    // 1. DepositForwarder fails cleanly with NativeSweepFailed when mainWallet rejects ETH
+    const badForwarder = await ethers.deployContract("DepositForwarder", [
+      rejectAddr,
+    ]);
+    const badDepositFactory = await ethers.deployContract("DepositFactory", [
+      await badForwarder.getAddress(),
+    ]);
+    const salt = ethers.keccak256(ethers.toUtf8Bytes("fail-eth-1"));
+    const depositAddr = await badDepositFactory.computeAddress(salt);
+    await sender.sendTransaction({
+      to: depositAddr,
+      value: ethers.parseEther("0.05"),
+    });
+    await expect(
+      badDepositFactory.deployAndSweepNative(salt)
+    ).to.be.revertedWithCustomError(badForwarder, "NativeSweepFailed");
+
+    // 2. SafeERC20 catches FalseReturnERC20 returning false on sweepToken
+    await badToken.mint(depositAddr, 1000n);
+    await expect(
+      badDepositFactory.deployAndSweepToken(salt, badTokenAddr)
+    ).to.be.revert(ethers);
+
+    // 3. Zero-address guard on deployAndSweepToken
+    await expect(
+      badDepositFactory.deployAndSweepToken(salt, ethers.ZeroAddress)
+    ).to.be.revertedWithCustomError(badDepositFactory, "ZeroAddress");
+
+    // 4. PayoutFactory guards & NativeForwardFailed
+    const payoutFactory = await ethers.deployContract("PayoutFactory", [
+      owner.address,
+    ]);
+    await expect(
+      payoutFactory.sendNativeViaFreshProxy(salt, ethers.ZeroAddress, {
+        value: 1n,
+      })
+    ).to.be.revertedWithCustomError(payoutFactory, "ZeroAddress");
+    await expect(
+      payoutFactory.sendNativeViaFreshProxy(salt, sender.address, { value: 0n })
+    ).to.be.revertedWithCustomError(payoutFactory, "ZeroAmount");
+    await expect(
+      payoutFactory.sendTokenViaFreshProxy(
+        salt,
+        badTokenAddr,
+        sender.address,
+        0n
+      )
+    ).to.be.revertedWithCustomError(payoutFactory, "ZeroAmount");
+
+    const payoutProxySample = await ethers.getContractAt(
+      "PayoutProxy",
+      await payoutFactory.implementation()
+    );
+    await expect(
+      payoutFactory.sendNativeViaFreshProxy(salt, rejectAddr, {
+        value: ethers.parseEther("0.01"),
+      })
+    ).to.be.revertedWithCustomError(payoutProxySample, "NativeForwardFailed");
+
+    // 5. SafeERC20 catches FalseReturnERC20 returning false on sendTokenViaFreshProxy
+    await badToken.mint(owner.address, 1000n);
+    await badToken.approve(await payoutFactory.getAddress(), 1000n);
+    await expect(
+      payoutFactory.sendTokenViaFreshProxy(
+        salt,
+        badTokenAddr,
+        sender.address,
+        500n
+      )
+    ).to.be.revert(ethers);
+  });
+
+  it("Security: getExistingSepoliaAddresses never exposes private keys", function () {
+    const info = getExistingSepoliaAddresses();
+    const serialized = JSON.stringify(info);
+    expect(serialized).to.not.include("PrivateKey");
+    expect(serialized).to.not.include("privateKey");
+    expect(serialized).to.not.include("relayerKey");
+    expect(serialized).to.not.include("hotKey");
+    expect(serialized).to.not.include("senderKey");
   });
 });

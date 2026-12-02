@@ -595,7 +595,8 @@ app.post("/api/sepolia/fund-roles", async (req, res) => {
 });
 
 const port = Number(process.env.PORT || 3000);
-app.listen(port, () => {
-  console.log(`\nWeb3 Proxy Privacy Dashboard running at http://localhost:${port}`);
+const host = process.env.HOST || "127.0.0.1";
+app.listen(port, host, () => {
+  console.log(`\nWeb3 Proxy Privacy Dashboard running at http://${host}:${port}`);
   console.log(`Active NETWORK=${process.env.NETWORK || "localhost"}\n`);
 });

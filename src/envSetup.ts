@@ -128,7 +128,7 @@ export function ensureSepoliaEnv(
   }
 
   content = upsertEnvValue(content, "NETWORK", "sepolia");
-  fs.writeFileSync(envPath, content);
+  fs.writeFileSync(envPath, content, { mode: 0o600 });
 
   // Sync into current process.env immediately
   process.env.NETWORK = "sepolia";

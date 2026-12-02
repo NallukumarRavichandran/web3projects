@@ -37,6 +37,7 @@
     "@nomicfoundation/hardhat-typechain": "^3.0.0",
     "@nomicfoundation/hardhat-verify": "^3.0.0",
     "@nomicfoundation/ignition-core": "^3.0.0",
+    "@scopelift/stealth-address-sdk": "^1.0.0-beta.5",
     "@types/chai": "^5.2.3",
     "@types/mocha": "^10.0.10",
     "@types/node": "^26.6.11",

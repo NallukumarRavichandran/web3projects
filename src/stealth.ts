@@ -52,24 +52,47 @@ export function generateStealthMetaKeys(): StealthMetaKeys {
  * a brand-new, one-time stealth Ethereum address that cannot be linked on-chain
  * to the recipient's identity.
  */
+function computeSharedSecretScalar(
+  privateKey: string,
+  otherPublicKey: string
+): { scalar: bigint; viewTag: string } {
+  const signingKey = new ethers.SigningKey(privateKey);
+  // ERC-5564 Scheme ID 1: ECDH shared secret serialized as 33-byte compressed point
+  const uncompressedSharedSecret = signingKey.computeSharedSecret(otherPublicKey);
+  const sharedSecret = ethers.SigningKey.computePublicKey(
+    uncompressedSharedSecret,
+    true
+  );
+  const hashedSecretHex = ethers.keccak256(sharedSecret);
+  const viewTag = hashedSecretHex.slice(0, 4); // 0x + first byte
+  const scalar = BigInt(hashedSecretHex) % SECP256K1_N;
+  if (scalar === 0n) {
+    throw new Error("Derived zero scalar for stealth address");
+  }
+  return { scalar, viewTag };
+}
+
+/**
+ * Sender calls this using the recipient's public stealth meta-keys to derive
+ * a brand-new, one-time stealth Ethereum address that cannot be linked on-chain
+ * to the recipient's identity.
+ */
 export function deriveStealthAddress(
   spendingPublicKey: string,
-  viewingPublicKey: string
+  viewingPublicKey: string,
+  ephemeralPrivateKey?: string
 ): StealthPayment {
-  const ephemeral = ethers.Wallet.createRandom();
-  const ephemeralSigningKey = new ethers.SigningKey(ephemeral.privateKey);
+  const ephemeralKey =
+    ephemeralPrivateKey ?? ethers.Wallet.createRandom().privateKey;
   const ephemeralPublicKey = ethers.SigningKey.computePublicKey(
-    ephemeral.privateKey,
+    ephemeralKey,
     true
   );
 
-  // ECDH shared secret: r * P_view
-  const sharedSecret = ephemeralSigningKey.computeSharedSecret(viewingPublicKey);
-  const hashedSecretHex = ethers.keccak256(sharedSecret);
-  const viewTag = hashedSecretHex.slice(0, 4); // 0x + first byte
-
-  // Scalar s_h mod N -> point s_h * G
-  const scalar = (BigInt(hashedSecretHex) % (SECP256K1_N - 1n)) + 1n;
+  const { scalar, viewTag } = computeSharedSecretScalar(
+    ephemeralKey,
+    viewingPublicKey
+  );
   const scalarHex = ethers.zeroPadValue(ethers.toBeHex(scalar), 32);
   const scalarPoint = ethers.SigningKey.computePublicKey(scalarHex, true);
 
@@ -84,7 +107,7 @@ export function deriveStealthAddress(
   return {
     stealthAddress,
     ephemeralPublicKey,
-    ephemeralPrivateKey: ephemeral.privateKey,
+    ephemeralPrivateKey: ephemeralKey,
     viewTag,
   };
 }
@@ -98,12 +121,11 @@ export function recoverStealthPrivateKey(
   viewingPrivateKey: string,
   ephemeralPublicKey: string
 ): { stealthAddress: string; stealthPrivateKey: string; viewTag: string } {
-  const viewingKey = new ethers.SigningKey(viewingPrivateKey);
-  const sharedSecret = viewingKey.computeSharedSecret(ephemeralPublicKey);
-  const hashedSecretHex = ethers.keccak256(sharedSecret);
-  const viewTag = hashedSecretHex.slice(0, 4);
+  const { scalar, viewTag } = computeSharedSecretScalar(
+    viewingPrivateKey,
+    ephemeralPublicKey
+  );
 
-  const scalar = (BigInt(hashedSecretHex) % (SECP256K1_N - 1n)) + 1n;
   const spendScalar = BigInt(spendingPrivateKey);
   const stealthScalar = (spendScalar + scalar) % SECP256K1_N;
   const stealthPrivateKey = ethers.zeroPadValue(

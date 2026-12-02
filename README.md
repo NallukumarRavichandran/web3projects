@@ -89,7 +89,9 @@ npm run ui
 
 ---
 
-## Privacy & Security Notes (Important for Production)
-- **Before & During Deposit:** `CREATE2` hides `MAIN_VAULT_ADDRESS` completely from the sender (no on-chain contract or link exists until swept).
-- **After Sweep:** Standard EVM transfers are public—once `deployAndSweepNative` runs, anyone watching that specific deposit address on Etherscan can trace the sweep transaction to `MAIN_VAULT_ADDRESS`.
-- **Breaking On-Chain Links:** That is why outbound sends use a separately funded **Hot Payout Wallet** + one-time `PayoutProxy` (never `MAIN_VAULT_ADDRESS`), and why **ERC-5564 Stealth Addresses** (included in the lab) or ZK privacy pools are used when strict on-chain unlinkability is required.
+## Privacy, Security & Deployment Status (Testnet POC — Not Production-Ready)
+- **Receive Privacy Boundary:** `CREATE2` hides `MAIN_VAULT_ADDRESS` completely *before* the sweep (no contract bytecode exists at the deposit address). Once `deployAndSweepNative` / `deployAndSweepToken` runs, the sweep transaction publicly reveals the transfer to `MAIN_VAULT_ADDRESS` on-chain, and `DepositFactory.mainWallet()` is readable on-chain.
+- **Send Privacy Boundary:** Outbound sends use a separately funded **Hot Payout Wallet** + one-time `PayoutProxy` (never `MAIN_VAULT_ADDRESS`), but the **Hot Payout Wallet's** address and `PayoutFactory` transactions are still publicly visible on-chain. Callers must also use a unique `salt` per payout, as reusing a salt reuses the same `PayoutProxy` address.
+- **ERC-5564 Stealth Addresses:** `src/stealth.ts` implements Scheme ID 1 (compressed ECDH shared secret + `keccak256` scalar + view tag) and is tested bidirectionally against `@scopelift/stealth-address-sdk` in `test/ProxyPrivacy.test.ts`.
+- **Dashboard & Key Handling:** `src/server.ts` is an unauthenticated local demo server bound to `127.0.0.1` by default (do not expose it publicly); `/api/stealth/demo` returns an ephemeral demo keypair only, and `src/envSetup.ts` writes `.env` with `0o600` permissions.
+- **Live Sepolia Deployment:** `deployments/` is gitignored, so this repository does **not** include pre-deployed Sepolia contract addresses or live Sepolia verification logs. Run `npm run deploy:sepolia` and `npm run demo:sepolia` with your own funded Sepolia keys to deploy and verify on-chain.
