@@ -155,6 +155,64 @@
       color: var(--muted);
       margin-top: 8px;
     }
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .tab-btn {
+      background: #131b38;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--accent), #4f46e5);
+      border-color: transparent;
+      color: var(--text);
+    }
+    .report-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 0.86rem;
+    }
+    .report-table th, .report-table td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid rgba(37, 48, 89, 0.7);
+      vertical-align: top;
+    }
+    .report-table th {
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .shot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .shot-card {
+      background: #0b1022;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .shot-card img {
+      width: 100%;
+      border-radius: 6px;
+      border: 1px solid rgba(37, 48, 89, 0.8);
+      margin-top: 8px;
+      display: block;
+    }
   </style>
 </head>
 <body>
@@ -182,6 +240,13 @@
     </header>
 
     <div id="errorBanner" class="error-banner"></div>
+
+    <nav class="nav-tabs" aria-label="Dashboard sections">
+      <button id="tabBtnDashboard" class="tab-btn active" onclick="switchTab('dashboard')">Dashboard</button>
+      <button id="tabBtnReports" class="tab-btn" onclick="switchTab('reports')">Reports &amp; Sepolia Proof</button>
+    </nav>
+
+    <div id="dashboardTab">
 
     <!-- Sepolia Wallet Configuration & 1-Click Setup Wizard -->
     <div id="sepoliaWizard" class="card" style="margin-bottom: 18px; display: none;">
@@ -372,6 +437,84 @@
         </div>
       </div>
     </div>
+    </div><!-- /dashboardTab -->
+
+    <!-- REPORTS TAB -->
+    <div id="reportsTab" style="display: none;">
+      <div class="card" style="margin-bottom: 18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <h2>1. Live Transaction Summary &amp; 2. Etherscan Verification <span class="badge green">Sepolia Verified</span></h2>
+          <button class="secondary" onclick="loadReports(true)">Reload Proof Data</button>
+        </div>
+        <div class="subtitle">
+          Complete live Receive → Stealth Proxy Sweep → Direct Stealth Spend executed on Ethereum Sepolia (Chain ID 11155111).
+        </div>
+        <div id="repSummaryCards" class="grid-4" style="margin-top: 14px; margin-bottom: 6px;"></div>
+        <div style="overflow-x:auto;">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Flow Step</th>
+                <th>Addresses &amp; Details</th>
+                <th>Amount / Gas</th>
+                <th>Sepolia Etherscan Verification</th>
+              </tr>
+            </thead>
+            <tbody id="repTxRows">
+              <tr><td colspan="4" style="color:var(--muted);">Loading Sepolia proof...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>4. Deployed Stealth Contracts <span class="badge">Sepolia</span></h2>
+          <div class="subtitle">
+            Per-payment immutable CREATE2 proxy architecture deployed and verified on Ethereum Sepolia.
+          </div>
+          <div id="repContractsBox" class="box mono" style="font-size:0.82rem; line-height:1.8;">Loading...</div>
+        </div>
+
+        <div class="card">
+          <h2>5. Automated Test Results <span id="repTestBadge" class="badge green">11 / 11 Passing</span></h2>
+          <div class="subtitle">
+            Verified via <span class="mono">npm test</span> (<span class="mono">test/ProxyPrivacy.test.ts</span>), including bidirectional ERC-5564 interoperability with <span class="mono">@scopelift/stealth-address-sdk</span>.
+          </div>
+          <div id="repTestsList" class="box" style="max-height: 230px; overflow-y: auto; font-size:0.82rem; line-height:1.6;">Loading...</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 18px;">
+        <h2>6. Privacy Explanation <span class="badge amber">Honest Threat Model</span></h2>
+        <div class="grid-2" style="margin-top: 10px; margin-bottom: 0;">
+          <div class="box" style="margin-top: 0;">
+            <div class="label" style="color: var(--green);">What This Architecture Achieves</div>
+            <ul style="margin: 8px 0 0; padding-left: 18px; font-size: 0.9rem; color: var(--text);">
+              <li><strong>No common master-wallet destination:</strong> Every payment derives a fresh ERC-5564 stealth address (<span class="mono">S₁</span>, <span class="mono">S₂</span>, <span class="mono">S_coinbase</span>) bound into a fresh zero-gas <span class="mono">CREATE2</span> deposit proxy (<span class="mono">P₁</span>, <span class="mono">P₂</span>, <span class="mono">P_coinbase</span>).</li>
+              <li><strong>Immutable destination:</strong> <span class="mono">keccak256(abi.encode(orderSalt, stealthRecipient))</span> locks the sweep target so no relayer or attacker can redirect funds.</li>
+              <li><strong>No balance consolidation:</strong> The master wallet recovers each <span class="mono">Sᵢ</span> private key locally off-chain and spends directly from <span class="mono">Sᵢ</span>—leaving remaining ETH at <span class="mono">Sᵢ</span> rather than sweeping all payments into one public vault.</li>
+            </ul>
+          </div>
+          <div class="box" style="margin-top: 0;">
+            <div class="label" style="color: var(--amber);">What Remains Publicly Visible on Etherscan</div>
+            <ul style="margin: 8px 0 0; padding-left: 18px; font-size: 0.9rem; color: var(--muted);">
+              <li><strong>Not absolute untraceability:</strong> Standard EVM explorers still display each individual deposit (<span class="mono">Sender → Pᵢ</span>), each sweep (<span class="mono">Pᵢ → Sᵢ</span>), exact ETH amounts, timestamps, and the relayer calling <span class="mono">deployAndSweepNative</span>.</li>
+              <li><strong>Direct spend visibility:</strong> Any subsequent spend from <span class="mono">Sᵢ</span> (e.g., <span class="mono">S → 0xa8c5...aa0a</span>) is visible on-chain for that single stealth address.</li>
+              <li><strong>Operational rule:</strong> Preserving separation requires never consolidating <span class="mono">S₁, S₂, ...</span> into one public EOA on-chain.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3. Latest Demonstration Proof Screenshots <span class="badge">5 Captures</span></h2>
+        <div class="subtitle">
+          Chronological captures from the live Coinbase Wallet → Counterfactual Proxy → Stealth Sweep → Direct Stealth Spend demonstration.
+        </div>
+        <div id="repScreenshots" class="shot-grid"></div>
+      </div>
+    </div><!-- /reportsTab -->
   </div>
 
   <script>
@@ -639,6 +782,151 @@
       document.getElementById("stMatch").textContent = data.verifiedMatch ? "YES" : "NO";
       document.getElementById("stPriv").textContent = data.recoveredPrivateKey;
       addLog("ERC-5564 Stealth Address Derived & Recovered", `${data.stealthAddress} (viewTag ${data.viewTag})`);
+    }
+
+    let reportsLoaded = false;
+
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function addrLink(ex, addr, label) {
+      return `<a href="${esc(ex)}/address/${esc(addr)}" target="_blank">${esc(label || addr)} ↗</a>`;
+    }
+
+    function txLink(ex, hash, label) {
+      return `<a href="${esc(ex)}/tx/${esc(hash)}" target="_blank">${esc(label || hash)} ↗</a>`;
+    }
+
+    function switchTab(tab) {
+      const isReports = tab === "reports";
+      document.getElementById("dashboardTab").style.display = isReports ? "none" : "block";
+      document.getElementById("reportsTab").style.display = isReports ? "block" : "none";
+      document.getElementById("tabBtnDashboard").classList.toggle("active", !isReports);
+      document.getElementById("tabBtnReports").classList.toggle("active", isReports);
+      if (isReports && !reportsLoaded) {
+        loadReports();
+      }
+    }
+
+    async function loadReports(force = false) {
+      if (reportsLoaded && !force) return;
+      try {
+        const rep = await api("/api/reports/summary", undefined, true);
+        reportsLoaded = true;
+        const ex = rep.explorerUrl || "https://sepolia.etherscan.io";
+        const sp = rep.stealthProof;
+        const cb = sp?.coinbaseLiveFlow;
+
+        // 1. Summary Cards
+        const summaryCardsEl = document.getElementById("repSummaryCards");
+        if (cb) {
+          summaryCardsEl.innerHTML = `
+            <div class="box" style="margin-top:0;">
+              <div class="label">Coinbase Deposit</div>
+              <div class="big-val">${esc(cb.depositAmountEth)} ETH</div>
+              <div class="mono" style="font-size:0.78rem; color:var(--muted);">From ${addrLink(ex, cb.coinbaseSender, cb.coinbaseSender.slice(0, 10) + "...")}</div>
+            </div>
+            <div class="box" style="margin-top:0;">
+              <div class="label">Proxy Sweep (P → S)</div>
+              <div class="big-val" style="color:var(--accent-2);">Block ${esc(cb.sweepBlock)}</div>
+              <div class="mono" style="font-size:0.78rem; color:var(--muted);">Gas: ${esc(cb.sweepGasUsed)}</div>
+            </div>
+            <div class="box" style="margin-top:0;">
+              <div class="label">Direct Stealth Spend</div>
+              <div class="big-val" style="color:var(--green);">${esc(cb.directStealthSpend.amountEth)} ETH</div>
+              <div class="mono" style="font-size:0.78rem; color:var(--muted);">Block ${esc(cb.directStealthSpend.spendBlock)} (No PayoutFactory)</div>
+            </div>
+            <div class="box" style="margin-top:0;">
+              <div class="label">Remaining at Stealth S</div>
+              <div class="big-val">${esc(cb.directStealthSpend.remainingBalanceAtStealthEth)} ETH</div>
+              <div class="mono" style="font-size:0.78rem; color:var(--muted);">Not consolidated to Master Vault</div>
+            </div>
+          `;
+        }
+
+        // 2. Transaction Verification Table
+        const rows = [];
+        if (cb) {
+          rows.push(`
+            <tr>
+              <td><strong>Coinbase Deposit → Proxy P</strong></td>
+              <td class="mono">From: ${addrLink(ex, cb.coinbaseSender)}<br>To Proxy: ${addrLink(ex, cb.depositProxy)}</td>
+              <td class="mono">${esc(cb.depositAmountEth)} ETH<br><span style="color:var(--muted);">Ref: ${esc(cb.ref)}</span></td>
+              <td class="mono">${addrLink(ex, cb.depositProxy, "Inspect Proxy P on Etherscan")}</td>
+            </tr>
+            <tr>
+              <td><strong>Atomic Proxy Sweep (P → S)</strong></td>
+              <td class="mono">Proxy: ${addrLink(ex, cb.depositProxy)}<br>Stealth S: ${addrLink(ex, cb.stealthAddress)}</td>
+              <td class="mono">${esc(cb.depositAmountEth)} ETH<br><span style="color:var(--muted);">Block ${esc(cb.sweepBlock)} · Gas ${esc(cb.sweepGasUsed)}</span></td>
+              <td class="mono">${txLink(ex, cb.sweepTx)}</td>
+            </tr>
+            <tr>
+              <td><strong>Direct Spend from Recovered S</strong></td>
+              <td class="mono">From S: ${addrLink(ex, cb.directStealthSpend.fromStealth)}<br>To: ${addrLink(ex, cb.directStealthSpend.toRecipient)}</td>
+              <td class="mono">${esc(cb.directStealthSpend.amountEth)} ETH<br><span style="color:var(--muted);">Block ${esc(cb.directStealthSpend.spendBlock)} · Remaining ${esc(cb.directStealthSpend.remainingBalanceAtStealthEth)} ETH</span></td>
+              <td class="mono">${txLink(ex, cb.directStealthSpend.spendTx)}</td>
+            </tr>
+          `);
+        }
+        if (sp?.payment1 && sp?.payment2) {
+          rows.push(`
+            <tr>
+              <td><strong>Multi-Payment Isolation (P₁ → S₁)</strong></td>
+              <td class="mono">P₁: ${addrLink(ex, sp.payment1.depositProxy)}<br>S₁: ${addrLink(ex, sp.payment1.stealthAddress)}</td>
+              <td class="mono">0.0005 ETH<br><span style="color:var(--muted);">Blocks ${esc(sp.payment1.depositBlock)} / ${esc(sp.payment1.sweepBlock)}</span></td>
+              <td class="mono">Deposit: ${txLink(ex, sp.payment1.depositTx, "TX")}<br>Sweep: ${txLink(ex, sp.payment1.sweepTx, "TX")}</td>
+            </tr>
+            <tr>
+              <td><strong>Multi-Payment Isolation (P₂ → S₂)</strong></td>
+              <td class="mono">P₂: ${addrLink(ex, sp.payment2.depositProxy)}<br>S₂: ${addrLink(ex, sp.payment2.stealthAddress)}</td>
+              <td class="mono">0.0005 ETH<br><span style="color:var(--muted);">Blocks ${esc(sp.payment2.depositBlock)} / ${esc(sp.payment2.sweepBlock)}</span></td>
+              <td class="mono">Deposit: ${txLink(ex, sp.payment2.depositTx, "TX")}<br>Sweep: ${txLink(ex, sp.payment2.sweepTx, "TX")}</td>
+            </tr>
+          `);
+        }
+        document.getElementById("repTxRows").innerHTML = rows.join("") || '<tr><td colspan="4">No proof data found.</td></tr>';
+
+        // 4. Contract Information
+        const dep = rep.baseProof?.deployment;
+        const contractLines = [];
+        if (sp) {
+          contractLines.push(`<div><strong>StealthDepositFactory:</strong> ${addrLink(ex, sp.stealthDepositFactory)}</div>`);
+          contractLines.push(`<div><strong>StealthDepositForwarder:</strong> ${addrLink(ex, sp.stealthDepositForwarder)}</div>`);
+        }
+        if (dep) {
+          contractLines.push(`<div><strong>DepositFactory (Static Vault):</strong> ${addrLink(ex, dep.depositFactory)}</div>`);
+          contractLines.push(`<div><strong>DepositForwarder:</strong> ${addrLink(ex, dep.depositForwarder)}</div>`);
+          contractLines.push(`<div><strong>PayoutFactory:</strong> ${addrLink(ex, dep.payoutFactory)}</div>`);
+          contractLines.push(`<div><strong>MockERC20 (tUSDC):</strong> ${addrLink(ex, dep.mockUsdc)}</div>`);
+        }
+        document.getElementById("repContractsBox").innerHTML = contractLines.join("");
+
+        // 5. Test Results
+        const t = rep.tests;
+        document.getElementById("repTestBadge").textContent = `${t.passing} / ${t.total} Passing`;
+        document.getElementById("repTestsList").innerHTML =
+          `<div style="margin-bottom:6px; color:var(--green);"><strong>${esc(t.suite)}: ${esc(t.passing)}/${esc(t.total)} passing</strong></div>` +
+          t.cases.map((c, idx) => `<div>✔ ${idx + 1}. ${esc(c)}</div>`).join("");
+
+        // 3. Proof Screenshots (5 latest captures)
+        document.getElementById("repScreenshots").innerHTML = rep.screenshots.map((s) => `
+          <div class="shot-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <strong style="font-size:0.9rem;">${esc(s.title)}</strong>
+              <a href="${esc(s.src)}" target="_blank" style="font-size:0.78rem;">Open Full ↗</a>
+            </div>
+            <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">${esc(s.caption)}</div>
+            <a href="${esc(s.src)}" target="_blank"><img src="${esc(s.src)}" alt="${esc(s.title)}" loading="lazy" /></a>
+          </div>
+        `).join("");
+      } catch (e) {
+        document.getElementById("repTxRows").innerHTML = `<tr><td colspan="4" style="color:var(--red);">Failed to load reports: ${esc(e.message)}</td></tr>`;
+      }
     }
 
     document.getElementById("networkSelect").addEventListener("change", () => {

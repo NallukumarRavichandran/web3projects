@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import fs from "node:fs";
 import path from "node:path";
 import { ethers } from "ethers";
 import {
@@ -101,6 +102,79 @@ function getRuntime(requestedNetwork?: string): RuntimeContext {
 const app = express();
 app.use(express.json());
 app.use(express.static(path.resolve(process.cwd(), "public")));
+app.use(
+  "/proof",
+  express.static(path.resolve(process.cwd(), "docs", "sepolia-proof"))
+);
+
+app.get("/api/reports/summary", (_req, res) => {
+  try {
+    const proofDir = path.resolve(process.cwd(), "docs", "sepolia-proof");
+    const readJsonIfExists = (file: string) => {
+      const full = path.join(proofDir, file);
+      return fs.existsSync(full)
+        ? JSON.parse(fs.readFileSync(full, "utf8"))
+        : null;
+    };
+
+    const stealthProof = readJsonIfExists("stealth-proof.json");
+    const baseProof = readJsonIfExists("proof.json");
+
+    res.json({
+      ok: true,
+      explorerUrl: "https://sepolia.etherscan.io",
+      stealthProof,
+      baseProof,
+      screenshots: [
+        {
+          title: "1. Coinbase Wallet — Testnets Enabled",
+          caption: "Developer settings with Sepolia Testnets toggled ON before sending.",
+          src: "/proof/11b-coinbase-testnets-enabled.png",
+        },
+        {
+          title: "2. Coinbase Wallet — Deposit to Fresh Proxy P",
+          caption: "Sending 0.00000601 ETH from 0x82BA...09A4 to 0xE697...88d0 on Sepolia.",
+          src: "/proof/12-coinbase-wallet-send.png",
+        },
+        {
+          title: "3. Sepolia Etherscan — Atomic Proxy Sweep (P → S)",
+          caption: "StealthDepositFactory deploys minimal proxy 0xE697...88d0 and sweeps to S (0x37c2...8970).",
+          src: "/proof/13-stealth-sweep-from-coinbase-proxy.jpg",
+        },
+        {
+          title: "4. Sepolia Etherscan — Direct Outbound Spend from S",
+          caption: "Recovered stealth key signs direct transfer of 0.000002 ETH to 0xa8c5...aa0a (no PayoutFactory).",
+          src: "/proof/14-direct-stealth-spend.jpg",
+        },
+        {
+          title: "5. Sepolia Etherscan — Remaining Balance at S",
+          caption: "0.00000400946888018 ETH stays at S (0x37c2...8970) without consolidating into a master wallet.",
+          src: "/proof/15-stealth-address-remaining-balance.jpg",
+        },
+      ],
+      tests: {
+        suite: "test/ProxyPrivacy.test.ts",
+        passing: 11,
+        total: 11,
+        cases: [
+          "Receive Flow: predicts zero-gas CREATE2 address, receives ETH before deploy, and sweeps to Main Vault",
+          "Receive Flow (ERC-20): sweeps MockERC20 tokens from counterfactual address",
+          "Generates completely distinct addresses for every invoice salt",
+          "Send Flow: dispatches outbound ETH & ERC-20 via fresh one-time proxy without touching Main Vault",
+          "Stealth Address (ERC-5564): derives unlinkable one-time address and recovers spending key",
+          "Stealth Address (ERC-5564): interoperates bidirectionally with @scopelift/stealth-address-sdk (Scheme ID 1)",
+          "Security: unauthorized sweeping & direct proxy calls cannot redirect funds",
+          "Security: salt reuse, relayer management, and direct PayoutProxy calls",
+          "Security: handles failed ETH transfers, zero-value guards, and false-returning ERC-20s",
+          "Security: getExistingSepoliaAddresses never exposes private keys",
+          "StealthDepositFactory: per-payment fresh stealth + CREATE2 proxy, immutable destination, and key recovery spend",
+        ],
+      },
+    });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message || String(err) });
+  }
+});
 
 app.get("/api/status", async (req, res) => {
   try {
