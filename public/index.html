@@ -856,8 +856,8 @@
             <tr>
               <td><strong>Coinbase Deposit → Proxy P</strong></td>
               <td class="mono">From: ${addrLink(ex, cb.coinbaseSender)}<br>To Proxy: ${addrLink(ex, cb.depositProxy)}</td>
-              <td class="mono">${esc(cb.depositAmountEth)} ETH<br><span style="color:var(--muted);">Ref: ${esc(cb.ref)}</span></td>
-              <td class="mono">${addrLink(ex, cb.depositProxy, "Inspect Proxy P on Etherscan")}</td>
+              <td class="mono">${esc(cb.depositAmountEth)} ETH<br><span style="color:var(--muted);">Block ${esc(cb.depositBlock)} · Ref: ${esc(cb.ref)}</span></td>
+              <td class="mono">${cb.depositTx ? txLink(ex, cb.depositTx) : addrLink(ex, cb.depositProxy, "Inspect Proxy P on Etherscan")}</td>
             </tr>
             <tr>
               <td><strong>Atomic Proxy Sweep (P → S)</strong></td>
